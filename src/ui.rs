@@ -112,7 +112,6 @@ impl Ui {
     pub(crate) fn select_dirs(&self, dirs: &[Directory]) -> Vec<String> {
         // All of them, so any can be selected
         self.list_dirs(dirs, dirs.len());
-        println!();
 
         self.prompt()
             .split_whitespace()
@@ -154,7 +153,6 @@ impl Ui {
             let dirs_to_show = &dirs[start..];
             println!("[{}/{}]", page + 1, number_of_pages);
             self.list_dirs(dirs_to_show, 0);
-            println!();
 
             let selected = self.prompt();
             if selected != "e" {
