@@ -1,192 +1,140 @@
 #!/usr/bin/env python3
+"""Install or update contemporary-z (cz): download the latest release to
+~/.local/bin and set up the `z` function and its tab completion for fish or
+bash. Running it again updates everything.
+
+Usage: python3 install [fish|bash]   (by default, the shell in $SHELL)
+"""
 
 import os
-from urllib import request
-from pathlib import Path
-from os.path import expandvars
-import shutil
+import platform
 import re
+import shutil
+import sys
+import tempfile
+from urllib import request
+from urllib.error import URLError
 
 
-## Options
-# Path to install contemporary-z to
-path = '$HOME/.local/bin/'
-# Shell to install contemporary-z for
-shell = os.getenv('SHELL')
-# Install from source
-source = False
-# Update existing installation
-update = False
-# Repository files (used when installing from source)
-src_path = '.'
-# Valid shells to install contemporary-z for
-valid_shells = ['bash', 'fish']
-
-REPOSITORY = 'https://github.com/j-morano/contemporary-z'
+RELEASE = 'https://github.com/j-morano/contemporary-z/releases/latest/download/cz'
 RAW_FILES = 'https://raw.githubusercontent.com/j-morano/contemporary-z/main'
+BIN_DIR = os.path.expanduser('~/.local/bin')
+SHELLS = ['fish', 'bash']
+# The z code in .bashrc goes between these lines, so that updates replace it
+BEGIN = '# >>> cz >>>'
+END = '# <<< cz <<<'
 
 
-def is_valid_shell(shell):
-    return any(valid_shell in shell for valid_shell in valid_shells)
+def fail(message):
+    print(f'Error: {message}', file=sys.stderr)
+    sys.exit(1)
 
 
-def fetch(name):
-    """Contents of a file of the repository: the local copy when installing
-    from source, otherwise the one from GitHub."""
-    local_path = os.path.join(src_path, name)
-    if source and os.path.exists(local_path):
-        with open(local_path) as fp:
-            return fp.read()
-    with request.urlopen(f'{RAW_FILES}/{name}') as response:
-        return response.read().decode()
+def download(url):
+    try:
+        with request.urlopen(url) as response:
+            return response.read()
+    except URLError as error:
+        fail(f'could not download {url}: {error}')
 
 
-def write_file(file_path, contents):
-    Path(file_path).parent.mkdir(parents=True, exist_ok=True)
-    with open(file_path, 'w') as fp:
+def write(path, contents):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as fp:
         fp.write(contents)
 
 
+def install_binary():
+    print(f'Downloading cz to {BIN_DIR}.')
+    os.makedirs(BIN_DIR, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        new = os.path.join(tmp, 'cz')
+        with open(new, 'wb') as fp:
+            fp.write(download(RELEASE))
+        os.chmod(new, 0o755)
+        # Copied next to the old binary and renamed over it, which works even
+        # if the old one is running
+        target = os.path.join(BIN_DIR, 'cz')
+        shutil.copy(new, target + '.new')
+        os.replace(target + '.new', target)
+    path_dirs = [os.path.realpath(d) for d in os.environ.get('PATH', '').split(':') if d]
+    if os.path.realpath(BIN_DIR) not in path_dirs:
+        print(f'Warning: {BIN_DIR} is not in your PATH; add it so that the shell finds cz.')
+
+
 def setup_fish():
-    print('Setting up cz for fish shell.')
-    # The function file is ours, so it is always replaced (also on updates)
-    z_fish_func_path = expandvars('$HOME/.config/fish/functions/z.fish')
-    print(f' - Writing the z function to {z_fish_func_path}.')
-    write_file(z_fish_func_path, fetch('z.fish'))
-    z_fish_comp_path = expandvars('$HOME/.config/fish/completions/z.fish')
-    print(f' - Writing the tab completion to {z_fish_comp_path}.')
-    write_file(z_fish_comp_path, fetch('z-completions.fish'))
+    files = [
+        ('z.fish', '~/.config/fish/functions/z.fish'),
+        ('z-completions.fish', '~/.config/fish/completions/z.fish'),
+    ]
+    for name, path in files:
+        path = os.path.expanduser(path)
+        print(f'Writing {path}.')
+        write(path, download(f'{RAW_FILES}/{name}').decode())
+
+
+def read_bashrc():
+    """The path and contents of ~/.bashrc. Fails if it has a z function from
+    an older installation (without the marks), which cannot be replaced
+    safely."""
+    rc_path = os.path.expanduser('~/.bashrc')
+    rc = ''
+    if os.path.exists(rc_path):
+        with open(rc_path) as fp:
+            rc = fp.read()
+    old_function = re.search(r'^\s*(function\s+)?z\s*\(\s*\)', rc, re.MULTILINE)
+    if old_function and not (BEGIN in rc and END in rc):
+        fail(
+            f'{rc_path} already has a z function. Remove it and run the'
+            ' installer again, or replace it with the contents of\n'
+            f'  {RAW_FILES}/z.sh'
+        )
+    return rc_path, rc
 
 
 def setup_bash():
-    rc_path = expandvars('$HOME/.bashrc')
-    print(f'Setting up cz for bash ({rc_path}).')
-    rc_contents = ''
-    if os.path.exists(rc_path):
-        with open(rc_path) as fp:
-            rc_contents = fp.read()
-
-    if re.search(r'^\s*(function\s+)?z\s*\(\s*\)', rc_contents, re.MULTILINE):
-        print(
-            f'Warning: a function `z` already exists in {rc_path}, so it was not',
-            '  modified. To update it, replace it with the contents of z.sh:',
-            f'  {RAW_FILES}/z.sh',
-            sep='\n'
-        )
+    rc_path, rc = read_bashrc()
+    z_sh = download(f'{RAW_FILES}/z.sh').decode().strip()
+    block = f'{BEGIN}\n{z_sh}\n{END}\n'
+    if BEGIN in rc and END in rc:
+        print(f'Updating the z function in {rc_path}.')
+        start = rc.index(BEGIN)
+        end = rc.index(END, start) + len(END)
+        rc = rc[:start] + block.rstrip('\n') + rc[end:]
     else:
-        print(' - Adding the z function.')
-        with open(rc_path, 'a') as fp:
-            fp.write('\n' + fetch('z.sh'))
+        print(f'Adding the z function to {rc_path}.')
+        if rc and not rc.endswith('\n'):
+            rc += '\n'
+        rc += '\n' + block
+    write(rc_path, rc)
 
 
-# Offer all options and ask user to select one
-print('''\
-Welcome to the contemporary-z installer!
-Please select an option:
-  1. Install from binary (recommended).
-  2. Install from source.
-  3. Update existing installation.
-  4. Exit.\
-''')
+def main():
+    if platform.system() != 'Linux' or platform.machine() != 'x86_64':
+        fail('the release of cz is only for Linux on x86-64; see the README'
+             ' to build it from source.')
+    if len(sys.argv) > 1:
+        shell = sys.argv[1]
+    else:
+        shell = os.path.basename(os.getenv('SHELL', ''))
+    if shell not in SHELLS:
+        fail(f'unsupported shell "{shell}"; run the installer with one of:'
+             f' {", ".join(SHELLS)}')
 
-while True:
+    if shell == 'bash':
+        # Before changing anything
+        read_bashrc()
+    install_binary()
+    if shell == 'fish':
+        setup_fish()
+    else:
+        setup_bash()
+    print('Done! Open a new shell and run: z --help')
+
+
+if __name__ == '__main__':
     try:
-        option = input('Option: ')
-        if option == '1':
-            print('=> Installing from binary.')
-            source = False
-            break
-        elif option == '2':
-            print('=> Installing from source.')
-            source = True
-            break
-        elif option == '3':
-            print('=> Updating existing installation.')
-            update = True
-            break
-        elif option == '4' or option == '':
-            print('=> Exiting.')
-            exit(0)
-        else:
-            print('Invalid option.')
-    except ValueError:
-        print('Invalid option.')
-
-path = expandvars(path)
-
-if source:
-    if not os.path.exists('Cargo.toml'):
-        print('Cloning repository.')
-        os.system(f"git clone {REPOSITORY}.git")
-        src_path = 'contemporary-z'
-    print('Installing using Cargo.')
-    os.system(f"$HOME/.cargo/bin/cargo install --path {src_path}")
-else:
-    print('Downloading binary.')
-    request.urlretrieve(f"{REPOSITORY}/releases/latest/download/cz", "cz")
-    print('Making binary executable.')
-    st = os.stat('cz')
-    os.chmod('cz', st.st_mode | 0o0111)
-    print(
-        'Please select the installation path, or press enter to use the',
-        '  default ({}).'.format(path),
-        sep='\n'
-    )
-    while True:
-        try:
-            new_path = input('Path: ')
-            if new_path == '':
-                break
-            elif os.path.exists(new_path):
-                path = new_path
-                break
-            else:
-                print('Invalid path.')
-        except ValueError:
-            print('Invalid path.')
-    if os.path.exists(os.path.join(path, 'cz')):
-        print('Removing existing binary.')
-        os.remove(os.path.join(path, 'cz'))
-    if not os.path.exists(path):
-        print(f'The path "{path}" does not exist. Do you want to create it?')
-        print('Warning: if you choose not to create the path, the installation will be aborted.')
-        while True:
-            create_path = input('Create path? [y/n]: ')
-            if create_path == 'y':
-                print(' - Creating path.')
-                os.makedirs(path)
-                break
-            else:
-                print('Installation aborted.')
-                exit(1)
-    print('Adding new binary.')
-    shutil.move('cz', path)
-
-# The shell function is also set up on updates, since it may have changed
-if shell is None or not is_valid_shell(shell):
-    print(
-        'Warning: could not detect shell.',
-        'Please specify the shell you want to install contemporary-z for.',
-        'Options: {}'.format(', '.join(valid_shells)),
-        sep='\n'
-    )
-    while True:
-        try:
-            shell = input('Shell: ')
-            if not is_valid_shell(shell):
-                print('Invalid shell.')
-            else:
-                break
-        except ValueError:
-            print('Invalid shell.')
-
-if 'fish' in shell:
-    setup_fish()
-elif 'bash' in shell:
-    setup_bash()
-
-print('''\
-Done! Please restart your shell.
-Then, you can check if contemporary-z is correctly installed by running:
-$ z --version
-''')
+        main()
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

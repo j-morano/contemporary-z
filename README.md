@@ -28,11 +28,13 @@ Linux, with [fish](https://github.com/fish-shell/fish-shell) or [Bash](https://w
 
 ### Install/update using installation script (recommended)
 
-The installation script downloads `cz` (or builds it from source) and sets up the `z` function and its tab completion for your shell. Run it again and choose "Update" to update.
+The installation script downloads the latest `cz` to `~/.local/bin` and sets up the `z` function and its tab completion for your shell (fish or bash, from `$SHELL`). Run it again to update.
 
 ```shell
-python -c "$(curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/j-morano/contemporary-z/main/install)"
+python3 -c "$(curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/j-morano/contemporary-z/main/install)"
 ```
+
+To choose the shell, add `fish` or `bash` at the end of the command. In bash, the `z` code goes in `.bashrc` between `# >>> cz >>>` and `# <<< cz <<<`, so that updates can replace it.
 
 
 ### Install manually using binary release
@@ -88,7 +90,7 @@ Then update the shell function too, since it may have changed:
 
 To install `cz` from source, it is required to have installed [Cargo](https://doc.rust-lang.org/cargo/), the Rust _package manager_. You can install Rust, with `rustc` and `cargo`, following the instructions on [this](https://www.rust-lang.org/tools/install) page or from the official repositories of your distribution.
 
-Then, clone the repository, install `cz` with Cargo, and add the `z` function to your shell. (The installation script can also do all this: choose "Install from source".)
+Then, clone the repository, install `cz` with Cargo, and add the `z` function to your shell.
 
 
 #### Clone the repository
