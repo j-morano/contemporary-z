@@ -129,19 +129,9 @@ impl App {
     }
 
 
-    pub(crate) fn list_all(&self) {
-        self.ui.list_dirs(&self.db.matching(&[]), 0);
-    }
-
-
     /// Remove the directories that do not exist.
     pub(crate) fn sync_dirs(&mut self) {
         self.db.retain(|dir| Path::new(&dir.name).exists());
-    }
-
-
-    pub(crate) fn clear_database(&mut self) {
-        self.db.clear();
     }
 
 

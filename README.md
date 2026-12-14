@@ -165,8 +165,7 @@ FUNCTIONALITY:
 OPTIONS:
 Mandatory arguments to long options are mandatory for short options too.
   -                          go to the previous directory.
-  =                          go to the current directory.
-      --clear                clear the directories database.
+  =                          go to the last visited directory.
   -b SUBSTRING               force substring matching by basename.
   --database-path            show the path of the directories database.
   -e SUBSTRING               force substring matching by score.
@@ -174,7 +173,6 @@ Mandatory arguments to long options are mandatory for short options too.
   -l [NUMBER]                list a certain NUMBER of directories by 'frecency';
                                if no NUMBER is provided, the max_results number
                                from configuration is used.
-      --list-all             list all the directories of the database
   -r                         remove a directory from the database, interactively.
   -t SUBSTRING               force substring matching by shortest path.
       --                     treat all the following arguments as directory or
@@ -186,7 +184,8 @@ Mandatory arguments to long options are mandatory for short options too.
 
 Exit status:
  0  if OK,
- 1  if minor problems (e.g., cannot access subdirectory)
+ 1  if there is an error (e.g., invalid selection),
+ 2  if the arguments are invalid.
 
 
 CONFIGURATION:

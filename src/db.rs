@@ -125,11 +125,6 @@ impl Database {
     }
 
 
-    pub(crate) fn clear(&mut self) {
-        self.dirs.clear();
-    }
-
-
     /// Remove the directories for which `keep` is false.
     pub(crate) fn retain(&mut self, keep: impl FnMut(&Directory) -> bool) {
         self.dirs.retain(keep);

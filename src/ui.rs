@@ -109,7 +109,8 @@ impl Ui {
     /// Ask for several numbers (separated by whitespace). Exits with an error
     /// message on invalid input.
     pub(crate) fn select_dirs(&self, dirs: &[Directory]) -> Vec<String> {
-        self.list_dirs(dirs, 0);
+        // All of them, so any can be selected
+        self.list_dirs(dirs, dirs.len());
         println!();
 
         self.prompt()

@@ -8,10 +8,8 @@ pub(crate) enum Command {
     Version,
     Help,
     DatabasePath,
-    Clear,
     Previous,
     Last,
-    ListAll,
     Sync,
     /// `-l [NUMBER]`
     List(Option<usize>),
@@ -40,10 +38,8 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         "-v" | "--version" => alone(Command::Version),
         "-h" | "--help" => alone(Command::Help),
         "--database-path" => alone(Command::DatabasePath),
-        "--clear" => alone(Command::Clear),
         "-" => alone(Command::Previous),
         "=" => alone(Command::Last),
-        "--list-all" => alone(Command::ListAll),
         "--sync" => alone(Command::Sync),
         "-l" => match rest {
             [] => Ok(Command::List(None)),

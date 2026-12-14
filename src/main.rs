@@ -63,11 +63,9 @@ fn main() {
     match command {
         Command::Help | Command::Version => unreachable!(),
         Command::DatabasePath => app.show_database_path(),
-        Command::Clear => app.clear_database(),
         Command::Previous => app.go_to_previous(),
         Command::Last => app.go_to_last(),
         Command::List(max_num) => app.list_existent(max_num),
-        Command::ListAll => app.list_all(),
         Command::Remove(patterns) => app.remove_dirs(&patterns),
         // Remove directories which do not exist
         Command::Sync => app.sync_dirs(),
