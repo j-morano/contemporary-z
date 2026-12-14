@@ -35,13 +35,29 @@ pub(crate) struct Config {
     pub(crate) substring: Mode,
     /// Limit of the sum of all the visit counters (see `Database::age`).
     pub(crate) max_age: usize,
-    /// Directories (relative to the home directory) that the search of the
-    /// home directory skips.
+    /// Directories (absolute paths, see `paths`) that the search of the home
+    /// directory skips.
     pub(crate) skip: Vec<String>,
+    /// Directories (absolute paths, see `paths`) that are never added to the
+    /// database, with their subdirectories.
+    pub(crate) ignore: Vec<String>,
 }
 
 fn expand_home(path: &str) -> String {
     path.replace("$HOME", &get_home_dir())
+}
+
+/// The paths separated by spaces in `value`, made absolute: relative paths
+/// are relative to the home directory.
+fn paths(value: &str) -> Vec<String> {
+    let home = get_home_dir();
+    value
+        .split_whitespace()
+        .map(|path| match path.strip_prefix('/') {
+            Some(path) => format!("/{}", path.trim_end_matches('/')),
+            None => format!("{}/{}", home.trim_end_matches('/'), path.trim_end_matches('/')),
+        })
+        .collect()
 }
 
 impl Default for Config {
@@ -55,6 +71,7 @@ impl Default for Config {
             substring: Mode::Score,
             max_age: 10000,
             skip: Vec::new(),
+            ignore: Vec::new(),
         }
     }
 }
@@ -88,7 +105,8 @@ impl Config {
                 self.max_age = n;
             }
             "database_path" => self.database_path = expand_home(value),
-            "skip" => self.skip = value.split_whitespace().map(String::from).collect(),
+            "skip" => self.skip = paths(value),
+            "ignore" => self.ignore = paths(value),
             "substring" => {
                 self.substring = match value {
                     "shortest" => Mode::Shortest,
@@ -197,6 +215,14 @@ mod tests {
     fn config_expands_home_in_database_path() {
         let c = Config::parse("database_path = $HOME/db/x.dir");
         assert_eq!(c.database_path, format!("{}/db/x.dir", get_home_dir()));
+    }
+
+    #[test]
+    fn config_makes_skip_and_ignore_paths_absolute() {
+        let c = Config::parse("skip = SW  Downloads/old/ /mnt/\nignore = /tmp");
+        let home = get_home_dir();
+        assert_eq!(c.skip, vec![format!("{}/SW", home), format!("{}/Downloads/old", home), "/mnt".to_string()]);
+        assert_eq!(c.ignore, vec!["/tmp".to_string()]);
     }
 
     #[test]

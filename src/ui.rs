@@ -85,6 +85,25 @@ impl Ui {
     }
 
 
+    /// `path` with '/home/<user>' replaced by '~' and '(/run)/media/<user>'
+    /// by '>' (if `compact_paths` is set).
+    fn display_path(&self, path: &str) -> String {
+        if !self.config.compact_paths {
+            return path.to_string();
+        }
+        let user = get_user();
+        let prefixes = [
+            (get_home_dir(), "~"),
+            (format!("/run/media/{}", user), ">"),
+            (format!("/media/{}", user), ">"),
+        ];
+        prefixes
+            .iter()
+            .find_map(|(prefix, replacement)| replace_path_prefix(path, prefix, replacement))
+            .unwrap_or_else(|| path.to_string())
+    }
+
+
     /// Print a numbered list (from 1) of `dirs`: at most `max_num` of them, or
     /// `max_results` if `max_num` is 0.
     pub(crate) fn list_dirs(&self, dirs: &[Directory], max_num: usize) {
@@ -93,24 +112,25 @@ impl Ui {
             return;
         }
         let max_results = if max_num == 0 { self.config.max_results } else { max_num };
-
-        // Replace /home/<user> with '~' and (/run)/media/<user> with '>'
-        let mut prefixes: Vec<(String, &str)> = Vec::new();
-        if self.config.compact_paths {
-            let user = get_user();
-            prefixes.push((get_home_dir(), "~"));
-            prefixes.push((format!("/run/media/{}", user), ">"));
-            prefixes.push((format!("/media/{}", user), ">"));
-        }
-
         for (i, dir) in dirs.iter().take(max_results).enumerate() {
-            let name = prefixes
-                .iter()
-                .find_map(|(prefix, replacement)| replace_path_prefix(&dir.name, prefix, replacement))
-                .unwrap_or_else(|| dir.name.clone());
+            let name = self.display_path(&dir.name);
             // The number also goes at the end, close to where long paths end
             let number = (i + 1).to_string();
             println!("{}) {} {}", bold(&number), self.colored(BLUE, &name), number);
+        }
+    }
+
+
+    /// Print `dirs` with their scores and visits.
+    pub(crate) fn list_scores(&self, dirs: &[Directory]) {
+        if dirs.is_empty() {
+            self.show_message("No dirs");
+            return;
+        }
+        println!("{}", bold(&format!("{:>10} {:>7}  directory", "score", "visits")));
+        for dir in dirs {
+            let name = self.display_path(&dir.name);
+            println!("{:>10.0} {:>7.1}  {}", dir.score, dir.counter, self.colored(BLUE, &name));
         }
     }
 

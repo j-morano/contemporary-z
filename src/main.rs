@@ -71,6 +71,8 @@ fn main() {
         // Remove directories which do not exist
         Command::Sync => app.sync_dirs(),
         Command::Find(patterns) => app.list_matching_dirs(&patterns),
+        Command::Up(pattern) => app.go_up(pattern.as_deref()),
+        Command::Scores => app.show_scores(),
         Command::Complete(patterns) => {
             // Called on every Tab: the database does not change
             app.complete(&patterns);

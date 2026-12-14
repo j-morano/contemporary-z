@@ -38,7 +38,11 @@ Mandatory arguments to long options are mandatory for short options too.
                                if no NUMBER is provided, the max_results number
                                from configuration is used.
   -r                         remove a directory from the database, interactively.
+  -s                         show the directories with their scores and visits.
   -t SUBSTRING               force substring matching by shortest path.
+  -u [SUBSTRING]             go up to the closest parent directory whose name
+                               contains SUBSTRING or, without SUBSTRING, to the
+                               root of the current git repository.
       --                     treat all the following arguments as directory or
                                substrings, even if they start with '-'.
       --sync                 sync directories (remove all non-existent
@@ -77,9 +81,11 @@ Configuration options:
       it is exceeded, all the counters are scaled down (to 90% of max_age) and
       the directories that fall below 1 visit are forgotten. Higher values keep
       more history.
-  skip: strings separated by spaces. Directories (relative to the home
-      directory, e.g. 'Downloads/old') that are not searched when the database
-      has no results.
+  skip: paths separated by spaces. Directories that are not searched when the
+      database has no results. Relative paths (e.g. 'Downloads/old') are
+      relative to the home directory.
+  ignore: paths separated by spaces. Directories that are never added to the
+      database, nor their subdirectories (e.g. '/tmp').
 
 
 Default config:
@@ -93,6 +99,7 @@ database_path = $HOME/.local/share/contemporary-z/directories.dir
 substring = score
 max_age = 10000
 skip =
+ignore =
 -------------------------------------------------------------------
 
 Source code: <https://github.com/j-morano/contemporary-z>

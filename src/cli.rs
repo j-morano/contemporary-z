@@ -19,6 +19,10 @@ pub(crate) enum Command {
     Find(Vec<String>),
     /// `--complete [SUBSTRING]...`
     Complete(Vec<String>),
+    /// `-u [SUBSTRING]`
+    Up(Option<String>),
+    /// `-s`
+    Scores,
     /// A dir or substrings; `mode` overrides the configured one.
     Cd { patterns: Vec<String>, mode: Option<Mode> },
 }
@@ -54,6 +58,12 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         "-r" => Ok(Command::Remove(rest.to_vec())),
         "-f" => Ok(Command::Find(substrings(first, rest)?)),
         "--complete" => Ok(Command::Complete(rest.to_vec())),
+        "-s" => alone(Command::Scores),
+        "-u" => match rest {
+            [] => Ok(Command::Up(None)),
+            [pattern] => Ok(Command::Up(Some(pattern.clone()))),
+            _ => Err("'-u' takes at most one substring".to_string()),
+        },
         "-t" => forced(Mode::Shortest),
         "-e" => forced(Mode::Score),
         "-b" => forced(Mode::Basename),
@@ -130,6 +140,13 @@ mod tests {
     fn complete_takes_any_number_of_substrings() {
         assert_eq!(parse_str("--complete"), Ok(Command::Complete(vec![])));
         assert_eq!(parse_str("--complete foo"), Ok(Command::Complete(vec!["foo".to_string()])));
+    }
+
+    #[test]
+    fn up_takes_at_most_one_substring() {
+        assert_eq!(parse_str("-u"), Ok(Command::Up(None)));
+        assert_eq!(parse_str("-u foo"), Ok(Command::Up(Some("foo".to_string()))));
+        assert!(parse_str("-u foo bar").is_err());
     }
 
     #[test]

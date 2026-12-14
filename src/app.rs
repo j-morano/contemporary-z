@@ -6,7 +6,7 @@ use crate::config::{Config, Mode};
 use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
 use crate::search::{find_dirs, fuzzy_matches, Found};
-use crate::utils::{canonical_dir, get_home_dir, write_dir};
+use crate::utils::{canonical_dir, contains, get_home_dir, write_dir};
 
 
 pub(crate) struct App {
@@ -44,7 +44,14 @@ impl App {
 
     /// Tell the shell to cd to `dir_name` and register the visit.
     fn direct_cd(&mut self, dir_name: String) {
-        self.db.insert(&dir_name);
+        let ignored = self
+            .config
+            .ignore
+            .iter()
+            .any(|dir| dir_name == *dir || dir_name.starts_with(&format!("{}/", dir)));
+        if !ignored {
+            self.db.insert(&dir_name);
+        }
         write_dir(dir_name);
     }
 
@@ -104,14 +111,7 @@ impl App {
     /// rest.
     fn guesses(&self, patterns: &[String]) -> Vec<Directory> {
         let home = get_home_dir();
-        let home = home.trim_end_matches('/');
-        let skip: Vec<String> = self
-            .config
-            .skip
-            .iter()
-            .map(|dir| format!("{}/{}", home, dir.trim_matches('/')))
-            .collect();
-        match find_dirs(home, patterns, &skip) {
+        match find_dirs(home.trim_end_matches('/'), patterns, &self.config.skip) {
             Found::Exact(found) => found.into_iter().map(Directory::unvisited).collect(),
             Found::Fuzzy(found) => {
                 let mut dirs = self.existing(&[]);
@@ -161,6 +161,33 @@ impl App {
             self.db.remove(&dir_name);
         }
         self.ui.show_message("Removed directories");
+    }
+
+
+    /// `-u [SUBSTRING]`: the closest parent directory whose name contains
+    /// `pattern` or, without it, that is the root of a git repository.
+    pub(crate) fn go_up(&mut self, pattern: Option<&str>) {
+        let current = match canonical_dir(".") {
+            Some(current) => current,
+            None => self.ui.show_error("Cannot access the current directory", ""),
+        };
+        let found = Path::new(&current).ancestors().skip(1).find(|dir| match pattern {
+            Some(pattern) => match dir.file_name() {
+                Some(name) => contains(&name.to_string_lossy(), pattern),
+                None => false,
+            },
+            None => dir.join(".git").exists(),
+        });
+        match found.and_then(|dir| dir.to_str()) {
+            Some(dir) => self.direct_cd(dir.to_string()),
+            None => self.ui.show_message("No dirs"),
+        }
+    }
+
+
+    /// `-s`: the directories with their scores and visits, best first.
+    pub(crate) fn show_scores(&self) {
+        self.ui.list_scores(&self.existing(&[]));
     }
 
 
