@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 
@@ -70,6 +70,26 @@ impl Home {
             stderr: String::from_utf8_lossy(&output.stderr).to_string(),
             code: output.status.code().unwrap_or(-1),
         }
+    }
+
+    /// Run `script` in `shell` (in the same empty directory as `run`, with the
+    /// `cz` being tested in `PATH`), and return its output, or `None` if the
+    /// shell is not installed.
+    fn shell(&self, shell: &str, script: &str) -> Option<String> {
+        let bin_dir = Path::new(env!("CARGO_BIN_EXE_cz")).parent().unwrap();
+        let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+        let mut command = Command::new(shell);
+        if shell == "fish" {
+            command.arg("--no-config");
+        }
+        let output = command
+            .args(["-c", script])
+            .current_dir(self.path.join(".cwd"))
+            .env("HOME", &self.path)
+            .env("PATH", path)
+            .output()
+            .ok()?;
+        Some(String::from_utf8_lossy(&output.stdout).to_string())
     }
 
     /// Run `cz args` in an empty directory, so that substrings are not taken
@@ -273,4 +293,58 @@ fn version() {
     let home = Home::new("version", "");
     let run = home.run(&["--version"], "");
     assert_eq!(run.stdout.trim(), format!("cz {}", env!("CARGO_PKG_VERSION")));
+}
+
+
+/// The shell files of the repository, as `source` commands.
+fn source(files: &[&str]) -> String {
+    let repo = env!("CARGO_MANIFEST_DIR");
+    files.iter().map(|file| format!("source '{}/{}'; ", repo, file)).collect()
+}
+
+
+#[test]
+fn the_shell_functions_change_the_directory() {
+    let home = Home::new("shell_cd", "");
+    let alpha = home.dir("alpha one");
+    home.run(&[&alpha], "");
+    for (shell, file) in [("bash", "z.sh"), ("fish", "z.fish")] {
+        let script = format!("{}z alpha; pwd; z nothing-like-this; pwd", source(&[file]));
+        match home.shell(shell, &script) {
+            // The second 'z' finds nothing, so the directory does not change
+            Some(output) => assert_eq!(
+                output.lines().filter(|line| line.starts_with('/')).collect::<Vec<_>>(),
+                vec![alpha.as_str(), alpha.as_str()],
+                "{}: {}", shell, output,
+            ),
+            None => eprintln!("skipped: {} is not installed", shell),
+        }
+    }
+}
+
+
+#[test]
+fn the_shell_completions_list_the_matches() {
+    let home = Home::new("shell_complete", "");
+    let alpha = home.dir("alpha one");
+    let alpine = home.dir("alpine");
+    home.run(&[&alpine], "");
+    home.run(&[&alpha], "");
+    home.run(&[&alpha], "");
+    let bash = format!(
+        "{}COMP_WORDS=(z alp); COMP_CWORD=1; _z_complete; printf '%s\\n' \"${{COMPREPLY[@]}}\"",
+        source(&["z.sh"]),
+    );
+    let fish = format!("{}complete -C'z alp'", source(&["z.fish", "z-completions.fish"]));
+    for (shell, script) in [("bash", bash), ("fish", fish)] {
+        match home.shell(shell, &script) {
+            // Best first
+            Some(output) => assert_eq!(
+                output.lines().collect::<Vec<_>>(),
+                vec![alpha.as_str(), alpine.as_str()],
+                "{}: {}", shell, output,
+            ),
+            None => eprintln!("skipped: {} is not installed", shell),
+        }
+    }
 }
