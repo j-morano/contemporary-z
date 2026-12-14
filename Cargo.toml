@@ -1,6 +1,6 @@
 [package]
 name = "cz"
-version = "0.11.0"
+version = "0.11.1"
 edition = "2018"
 description = "A contemporary version of z - jump around: go to the directories you use with a few letters"
 repository = "https://github.com/j-morano/contemporary-z"
