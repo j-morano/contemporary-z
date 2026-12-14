@@ -5,7 +5,8 @@ use std::path::Path;
 use crate::config::{Config, Mode};
 use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
-use crate::utils::{canonical_dir, find_dirs, get_home_dir, write_dir};
+use crate::search::find_dirs;
+use crate::utils::{canonical_dir, get_home_dir, write_dir};
 
 
 pub(crate) struct App {

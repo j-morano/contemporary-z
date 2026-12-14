@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::config::Mode;
-use crate::utils::get_current_seconds;
+use crate::utils::{fail, get_current_seconds};
 
 
 #[derive(Clone, Debug)]
@@ -53,7 +53,7 @@ impl Database {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
             Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
-            Err(e) => panic!("Error reading {}: {}", path, e),
+            Err(e) => fail(&format!("cannot read {}: {}", path, e)),
         };
         Database::parse(&text, get_current_seconds())
     }
@@ -65,16 +65,19 @@ impl Database {
     /// locking, so a visit may occasionally be lost.
     pub(crate) fn save(&self, path: &str) {
         if let Some(parent) = Path::new(path).parent() {
-            fs::create_dir_all(parent).unwrap_or_else(
-                |e| panic!("Error creating dir: {}", e)
-            );
+            if let Err(e) = fs::create_dir_all(parent) {
+                fail(&format!("cannot create {}: {}", parent.display(), e));
+            }
         }
         // One temporary file per process, so that concurrent saves do not
         // write into the same file
         let tmp_path = format!("{}.{}.tmp", path, std::process::id());
-        fs::write(&tmp_path, self.serialize())
-            .and_then(|_| fs::rename(&tmp_path, path))
-            .unwrap_or_else(|e| panic!("Error writing file: {}", e));
+        let result = fs::write(&tmp_path, self.serialize())
+            .and_then(|_| fs::rename(&tmp_path, path));
+        if let Err(e) = result {
+            let _ = fs::remove_file(&tmp_path);
+            fail(&format!("cannot write {}: {}", path, e));
+        }
     }
 
 

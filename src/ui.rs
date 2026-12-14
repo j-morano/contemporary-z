@@ -72,8 +72,9 @@ impl Ui {
     fn prompt(&self) -> String {
         let mut line = String::new();
         print!("Number: ");
-        io::stdout().flush().expect("Could not flush output");
-        io::stdin().read_line(&mut line).unwrap();
+        // On errors, the line is empty: nothing is selected
+        let _ = io::stdout().flush();
+        let _ = io::stdin().read_line(&mut line);
         line.replace('\n', "")
     }
 

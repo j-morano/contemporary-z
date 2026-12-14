@@ -2,6 +2,7 @@ mod cli;
 mod app;
 mod config;
 mod db;
+mod search;
 mod utils;
 mod strings;
 mod ui;
