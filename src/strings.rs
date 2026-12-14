@@ -11,7 +11,14 @@ FUNCTIONALITY:
   * If a substring or substrings are introduced, 'cz' searches in the database
     for coincidences. The selected directory will depend on the 'substring'
     configuration option (see Configuration section below). If there is only
-    one result, it always 'cd's to it, regardless of the option.
+    one result, it always 'cd's to it, regardless of the option. If there are
+    no results, 'cz' searches the directories under the home directory
+    (except hidden ones, node_modules, target, __pycache__ and venv), and the
+    closest matches to the home directory are listed to select one of them.
+    If there are still no results, the search is fuzzy: case is ignored, and
+    the letters of the last substring must appear in order in the directory
+    name (e.g. 'cntz' matches 'Contemporary-Z'). The shortest names are listed
+    first.
 
 OPTIONS:
 Mandatory arguments to long options are mandatory for short options too.

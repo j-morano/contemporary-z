@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::config::{Config, Mode};
 use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
-use crate::utils::{canonical_dir, write_dir};
+use crate::utils::{canonical_dir, find_dirs, get_home_dir, write_dir};
 
 
 pub(crate) struct App {
@@ -69,6 +69,19 @@ impl App {
 
     fn cd_by_substrings(&mut self, patterns: &[String], mode: Mode) {
         let dirs = self.existing(patterns);
+        if dirs.is_empty() {
+            // Not in the database: search the home directory. The results
+            // are guesses, so the user always chooses.
+            let home = get_home_dir();
+            let found: Vec<Directory> = find_dirs(home.trim_end_matches('/'), patterns)
+                .into_iter()
+                .map(Directory::unvisited)
+                .collect();
+            if let Some(dir) = self.ui.select_dir(&found) {
+                self.direct_cd(dir);
+            }
+            return;
+        }
         let selected = if mode == Mode::Select && dirs.len() > 1 {
             // Interactively select among all the dirs that match
             self.ui.select_dir(&dirs)

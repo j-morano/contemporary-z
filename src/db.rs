@@ -18,6 +18,14 @@ pub(crate) struct Directory {
 }
 
 
+impl Directory {
+    /// A directory that is not in the database.
+    pub(crate) fn unvisited(name: String) -> Directory {
+        Directory { name, counter: 0.0, last_access: 0, score: 0.0 }
+    }
+}
+
+
 /// Higher for directories visited often and recently.
 fn frecency(counter: f64, last_access: i64, now: i64) -> f64 {
     let age = (now - last_access) as f64;
