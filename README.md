@@ -15,7 +15,13 @@ https://user-images.githubusercontent.com/48717183/212571284-a4c27d27-203c-47a8-
 
 ## Key Features
 
-**Contemporary-z** (`cz`) is a modern version of [z - jump around](https://github.com/rupa/z). It is implemented in Rust and utilizes temporary files for the inter-process communication with the shell.
+**Contemporary-z** (`cz`) is a modern version of [z - jump around](https://github.com/rupa/z): it remembers the directories you visit and takes you back to them with a few letters.
+
+* **Frecency**: `z proj` goes to the most frequently and recently used directory whose path contains `proj` (`z proj src` narrows it down). Lowercase substrings ignore case.
+* **Finds directories you have never visited**: if nothing matches, it searches your home directory, and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
+* **Projects**: `z -p` lists your git repositories, the most used first; `z -c foo` searches only inside the current one; `z -u` goes up to its root (and `z -u foo` to the closest parent whose name contains `foo`).
+* **Handy shortcuts**: `z -` goes back, tab completion, and `cz --path foo` prints the best match for use in other commands.
+* **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
 
 For the time being, `cz` is available for [fish shell](https://github.com/fish-shell/fish-shell), [Bash](https://www.gnu.org/software/bash/) and [Zsh](https://www.zsh.org/). Furthermore, it should be relatively easy to adapt it to more shells; it is only necessary to translate into the language of the new shell the _z scripts_ (e.g. `z.sh`).
 
