@@ -1,3 +1,5 @@
+//! Command-line parsing, without dependencies.
+
 use crate::config::Mode;
 
 

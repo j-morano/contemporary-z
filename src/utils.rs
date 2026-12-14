@@ -1,3 +1,6 @@
+//! Small helpers: paths, environment, the file that tells the shell where
+//! to `cd`, and errors.
+
 use std::fs;
 use std::env;
 use std::io::{self, IsTerminal};

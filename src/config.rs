@@ -1,3 +1,5 @@
+//! The configuration file (`~/.config/contemporary-z/cz.conf`).
+
 use std::fs;
 
 use crate::utils::get_home_dir;

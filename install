@@ -147,7 +147,6 @@ else:
     if os.path.exists(os.path.join(path, 'cz')):
         print('Removing existing binary.')
         os.remove(os.path.join(path, 'cz'))
-    print('Adding new binary.')
     if not os.path.exists(path):
         print(f'The path "{path}" does not exist. Do you want to create it?')
         print('Warning: if you choose not to create the path, the installation will be aborted.')
@@ -160,6 +159,7 @@ else:
             else:
                 print('Installation aborted.')
                 exit(1)
+    print('Adding new binary.')
     shutil.move('cz', path)
 
 # The shell function is also set up on updates, since it may have changed

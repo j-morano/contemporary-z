@@ -1,3 +1,6 @@
+//! The database of visited directories: loading, saving, scores (frecency)
+//! and matching.
+
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;

@@ -1,3 +1,6 @@
+//! Entry point: parse the arguments, load the configuration and the
+//! database, run the command and save the database.
+
 mod cli;
 mod app;
 mod config;

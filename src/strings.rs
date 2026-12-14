@@ -1,3 +1,5 @@
+//! The help text (also copied in the README; a test checks that they match).
+
 pub(crate) const HELP: &str = "\
 cz: jump to the directories you use, from anywhere.
 

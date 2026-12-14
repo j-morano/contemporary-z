@@ -23,21 +23,15 @@ https://user-images.githubusercontent.com/48717183/212571284-a4c27d27-203c-47a8-
 * **Handy shortcuts**: `z -` goes back, tab completion, and `cz --path foo` prints the best match for use in other commands.
 * **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
 
-For the time being, `cz` is available for [fish shell](https://github.com/fish-shell/fish-shell), [Bash](https://www.gnu.org/software/bash/) and [Zsh](https://www.zsh.org/). Furthermore, it should be relatively easy to adapt it to more shells; it is only necessary to translate into the language of the new shell the _z scripts_ (e.g. `z.sh`).
-
 ## Installation
 
 ### Availability
 
-Linux-only.
-
-- fish shell
-- Bash
-- Zsh
+Linux, with [fish](https://github.com/fish-shell/fish-shell), [Bash](https://www.gnu.org/software/bash/) or [Zsh](https://www.zsh.org/). Other shells only need a translation of the small `z` function (see `z.sh` and `z.fish`).
 
 ### Install/update using installation script (recommended)
 
-To install `cz`, you can just run the installation script.
+The installation script downloads `cz` (or builds it from source) and sets up the `z` function and its tab completion for your shell. Run it again and choose "Update" to update.
 
 ```shell
 python -c "$(curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/j-morano/contemporary-z/main/install)"
@@ -80,6 +74,8 @@ wget https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh
 cat z.sh >> $HOME/.bashrc  # or $HOME/.zshrc
 ```
 
+`z.sh` includes the tab completion. In Zsh, it needs the completion system, so `z.sh` must go after `compinit` in `.zshrc` (frameworks such as Oh My Zsh run it for you).
+
 #### Update
 
 ```shell
@@ -97,13 +93,14 @@ Then update the shell function too, since it may have changed:
 
 To install `cz` from source, it is required to have installed [Cargo](https://doc.rust-lang.org/cargo/), the Rust _package manager_. You can install Rust, with `rustc` and `cargo`, following the instructions on [this](https://www.rust-lang.org/tools/install) page or from the official repositories of your distribution.
 
-If this requirement is met, it is only necessary to clone the repository and run the specific installation script for the desired shell.
+Then, clone the repository, install `cz` with Cargo, and add the `z` function to your shell. (The installation script can also do all this: choose "Install from source".)
 
 
 #### Clone the repository
 
 ```shell
 git clone https://github.com/j-morano/contemporary-z.git
+cd contemporary-z
 ```
 
 #### Install using Cargo
@@ -117,8 +114,7 @@ $HOME/.cargo/bin/cargo install --path .
 
 #### Add the function to the shell
 
-> [!IMPORTANT]
-> You must be inside the repository folder (`contemporary-z`) to run the commands as shown below.
+From the repository folder (`contemporary-z`):
 
 ##### Fish
 
@@ -138,12 +134,9 @@ Add the code from `z.sh` to `.bashrc` (or `.zshrc`). For example:
 cat z.sh >> $HOME/.bashrc
 ```
 
-> [!NOTE]
-> Since version 0.6.0, the shell function gives `cz` a private temporary file (`CZ_PATH_FILE`) to write the directory to `cd` to, instead of the shared `/tmp/cz_path`. If you installed the function before, update it with the current `z.fish` or `z.sh`. (Older functions still work through `$XDG_RUNTIME_DIR/cz_path` or `/tmp/cz_path_$USER`.)
-
 ## How to use
 
-The default alias of Contemporary-z is `z`. However, if a different alias is preferred, it can be easily changed in the installation scripts. Hereafter, `cz` refers to the entire application, and `z` refers to the command.
+`cz` is the program, and `z` is the shell function that runs it and changes to the directory that it chooses (a program cannot change the directory of your shell by itself). To use another name than `z`, rename the function in `z.sh` or `z.fish` (and in `z-completions.fish`).
 
 
 ### Usage
