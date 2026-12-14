@@ -102,7 +102,9 @@ impl Ui {
                 .iter()
                 .find_map(|(prefix, replacement)| replace_path_prefix(&dir.name, prefix, replacement))
                 .unwrap_or_else(|| dir.name.clone());
-            println!("{}) {}", bold(&(i + 1).to_string()), self.colored(BLUE, &name));
+            // The number also goes at the end, close to where long paths end
+            let number = (i + 1).to_string();
+            println!("{}) {} {}", bold(&number), self.colored(BLUE, &name), number);
         }
     }
 
