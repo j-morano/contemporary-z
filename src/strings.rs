@@ -93,8 +93,8 @@ compact_paths = true
 database_path = $HOME/.local/share/contemporary-z/directories.dir
 substring = score
 max_age = 10000
-skip =
-ignore =
+# skip = Downloads/old Music
+# ignore = /tmp
 --------------------------------------------------------------------------
 
 Source code: <https://github.com/j-morano/contemporary-z>
