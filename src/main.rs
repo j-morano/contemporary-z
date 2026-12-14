@@ -11,12 +11,14 @@ mod ui;
 use utils::write_dir;
 
 use std::env;
+use std::io::{self, IsTerminal};
 use std::process::exit;
 use crate::cli::Command;
 use crate::app::App;
 use crate::config::Config;
 use crate::db::Database;
 use crate::strings::HELP;
+use crate::ui::colored_help;
 
 
 
@@ -53,7 +55,12 @@ fn main() {
     // These do not need the database
     match command {
         Command::Help => {
-            println!("{}", HELP);
+            // Colors only for terminals, so the help can also be piped
+            if io::stdout().is_terminal() {
+                println!("{}", colored_help(HELP));
+            } else {
+                println!("{}", HELP);
+            }
             return;
         }
         Command::Version => {

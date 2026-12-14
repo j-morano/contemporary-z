@@ -21,6 +21,62 @@ fn bold(text: &str) -> String {
 }
 
 
+/// `help` with colors, like the help of cargo: bold green headers (e.g.
+/// 'Jumping:'), and options, commands and config options in bold cyan, with
+/// their placeholders (e.g. SUBSTRING) in cyan.
+pub(crate) fn colored_help(help: &str) -> String {
+    let mut colored = String::new();
+    for line in help.lines() {
+        colored.push_str(&colored_help_line(line));
+        colored.push('\n');
+    }
+    colored
+}
+
+
+fn colored_help_line(line: &str) -> String {
+    // Headers: unindented lines that start with an uppercase letter
+    if line.starts_with(|c: char| c.is_ascii_uppercase()) {
+        if let Some((header, rest)) = line.split_once(':') {
+            let rest = if header == "Usage" { colored_terms(rest) } else { rest.to_string() };
+            return format!("\x1b[1;92m{}:\x1b[0m{}", header, rest);
+        }
+    }
+    // Terms: what goes before the description (after two or more spaces) in
+    // lines indented by two spaces; lines of options may have no description
+    let body = match line.strip_prefix("  ") {
+        Some(body) if !body.starts_with(' ') => body,
+        _ => return line.to_string(),
+    };
+    match body.find("  ") {
+        Some(end) => format!("  {}{}", colored_terms(&body[..end]), &body[end..]),
+        None if body.starts_with('-') => format!("  {}", colored_terms(body)),
+        None => line.to_string(),
+    }
+}
+
+
+/// Each word of `terms` in bold cyan, or in cyan if it is a placeholder (in
+/// uppercase, e.g. `[SUBSTRING...]`).
+fn colored_terms(terms: &str) -> String {
+    let colored: Vec<String> = terms
+        .split(' ')
+        .map(|word| {
+            let placeholder = word.chars().any(|c| c.is_ascii_uppercase())
+                && !word.chars().any(|c| c.is_ascii_lowercase());
+            if word.is_empty() {
+                String::new()
+            } else if placeholder {
+                format!("\x1b[36m{}\x1b[0m", word)
+            } else {
+                format!("\x1b[1;96m{}\x1b[0m", word)
+            }
+        })
+        .collect();
+    colored.join(" ")
+}
+
+
 pub(crate) struct Ui {
     config: Config,
 }
@@ -203,6 +259,18 @@ impl Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn help_colors_headers_and_terms_only() {
+        assert_eq!(colored_help_line("Jumping:"), "\x1b[1;92mJumping:\x1b[0m");
+        assert_eq!(
+            colored_help_line("  -f SUBSTRING...   choose"),
+            "  \x1b[1;96m-f\x1b[0m \x1b[36mSUBSTRING...\x1b[0m   choose",
+        );
+        for prose in ["  1. The visited directories", "     score first.", "theme = dark", "cz: jump"] {
+            assert_eq!(colored_help_line(prose), prose);
+        }
+    }
 
     #[test]
     fn path_prefix_respects_component_boundaries() {
