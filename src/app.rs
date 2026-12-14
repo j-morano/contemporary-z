@@ -6,7 +6,7 @@ use crate::config::{Config, Mode};
 use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
 use crate::search::{find_dirs, fuzzy_matches, Found};
-use crate::utils::{canonical_dir, contains, get_home_dir, write_dir};
+use crate::utils::{canonical_dir, contains, fail, get_home_dir, git_root, is_inside, write_dir};
 
 
 pub(crate) struct App {
@@ -44,11 +44,7 @@ impl App {
 
     /// Tell the shell to cd to `dir_name` and register the visit.
     fn direct_cd(&mut self, dir_name: String) {
-        let ignored = self
-            .config
-            .ignore
-            .iter()
-            .any(|dir| dir_name == *dir || dir_name.starts_with(&format!("{}/", dir)));
+        let ignored = self.config.ignore.iter().any(|dir| is_inside(&dir_name, dir));
         if !ignored {
             self.db.insert(&dir_name);
         }
@@ -71,12 +67,32 @@ impl App {
             return;
         }
         let mode = forced.unwrap_or(self.config.substring);
-        self.cd_by_substrings(patterns, mode);
+        self.cd_by_substrings(patterns, mode, None);
     }
 
 
-    fn cd_by_substrings(&mut self, patterns: &[String], mode: Mode) {
+    /// `-c`: like substrings, but only inside the current git repository.
+    pub(crate) fn cd_in_project(&mut self, patterns: &[String]) {
+        match canonical_dir(".").and_then(|current| git_root(&current)) {
+            Some(root) => self.cd_by_substrings(patterns, self.config.substring, Some(&root)),
+            None => self.ui.show_error("Not in a git repository", ""),
+        }
+    }
+
+
+    /// The existing directories in the database that match (best score
+    /// first), only the ones inside `project` if given.
+    fn visited(&self, patterns: &[String], project: Option<&str>) -> Vec<Directory> {
         let mut dirs = self.existing(patterns);
+        if let Some(root) = project {
+            dirs.retain(|dir| is_inside(&dir.name, root));
+        }
+        dirs
+    }
+
+
+    fn cd_by_substrings(&mut self, patterns: &[String], mode: Mode, project: Option<&str>) {
+        let mut dirs = self.visited(patterns, project);
         // Going to the current directory would do nothing, unless it is the
         // only match
         if dirs.len() > 1 {
@@ -86,7 +102,7 @@ impl App {
         }
         if dirs.is_empty() {
             // The results are guesses, so the user always chooses
-            let guesses = self.guesses(patterns);
+            let guesses = self.guesses(patterns, project);
             if let Some(dir) = self.ui.select_dir(&guesses) {
                 self.direct_cd(dir);
             }
@@ -106,15 +122,16 @@ impl App {
 
 
     /// For when no directory in the database matches: the directories under
-    /// the home directory that match or, if there are none, the ones that
-    /// match fuzzily, the ones in the database (best score first) before the
-    /// rest.
-    fn guesses(&self, patterns: &[String]) -> Vec<Directory> {
+    /// the home directory (or `project`) that match or, if there are none,
+    /// the ones that match fuzzily, the ones in the database (best score
+    /// first) before the rest.
+    fn guesses(&self, patterns: &[String], project: Option<&str>) -> Vec<Directory> {
         let home = get_home_dir();
-        match find_dirs(home.trim_end_matches('/'), patterns, &self.config.skip) {
+        let root = project.unwrap_or(home.trim_end_matches('/'));
+        match find_dirs(root, patterns, &self.config.skip) {
             Found::Exact(found) => found.into_iter().map(Directory::unvisited).collect(),
             Found::Fuzzy(found) => {
-                let mut dirs = self.existing(&[]);
+                let mut dirs = self.visited(&[], project);
                 dirs.retain(|dir| fuzzy_matches(&dir.name, patterns));
                 for name in found {
                     if !dirs.iter().any(|dir| dir.name == name) {
@@ -132,6 +149,44 @@ impl App {
     pub(crate) fn complete(&self, patterns: &[String]) {
         for dir in self.existing(patterns) {
             println!("{}", dir.name);
+        }
+    }
+
+
+    /// `--path`: print the best match, for other commands (e.g.
+    /// `cp file (cz --path data)`).
+    pub(crate) fn print_path(&self, patterns: &[String]) {
+        match self.existing(patterns).first() {
+            Some(dir) => println!("{}", dir.name),
+            None => fail("no matching directory"),
+        }
+    }
+
+
+    /// `-p`: choose among the git repositories of the visited directories
+    /// (that match), ranked by the sum of the scores of the visited
+    /// directories inside them.
+    pub(crate) fn go_to_project(&mut self, patterns: &[String]) {
+        let mut projects: Vec<Directory> = Vec::new();
+        for dir in self.existing(&[]) {
+            let root = match git_root(&dir.name) {
+                Some(root) => root,
+                None => continue,
+            };
+            match projects.iter_mut().find(|project| project.name == root) {
+                Some(project) => project.score += dir.score,
+                None => projects.push(Directory { score: dir.score, ..Directory::unvisited(root) }),
+            }
+        }
+        projects.retain(|project| patterns.iter().all(|p| contains(&project.name, p)));
+        projects.sort_by(|a, b| b.score.total_cmp(&a.score));
+        let selected = if projects.len() == 1 {
+            Some(projects[0].name.clone())
+        } else {
+            self.ui.select_dir(&projects)
+        };
+        if let Some(dir) = selected {
+            self.direct_cd(dir);
         }
     }
 

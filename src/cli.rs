@@ -23,6 +23,12 @@ pub(crate) enum Command {
     Up(Option<String>),
     /// `-s`
     Scores,
+    /// `-p [SUBSTRING]...`
+    Projects(Vec<String>),
+    /// `-c SUBSTRING...`
+    InProject(Vec<String>),
+    /// `--path SUBSTRING...`
+    PrintPath(Vec<String>),
     /// A dir or substrings; `mode` overrides the configured one.
     Cd { patterns: Vec<String>, mode: Option<Mode> },
 }
@@ -59,6 +65,9 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         "-f" => Ok(Command::Find(substrings(first, rest)?)),
         "--complete" => Ok(Command::Complete(rest.to_vec())),
         "-s" => alone(Command::Scores),
+        "-p" => Ok(Command::Projects(rest.to_vec())),
+        "-c" => Ok(Command::InProject(substrings(first, rest)?)),
+        "--path" => Ok(Command::PrintPath(substrings(first, rest)?)),
         "-u" => match rest {
             [] => Ok(Command::Up(None)),
             [pattern] => Ok(Command::Up(Some(pattern.clone()))),
@@ -131,7 +140,7 @@ mod tests {
         assert_eq!(parse_str("-t foo"), cd(&["foo"], Some(Mode::Shortest)));
         assert_eq!(parse_str("-e foo bar"), cd(&["foo", "bar"], Some(Mode::Score)));
         assert_eq!(parse_str("-b foo"), cd(&["foo"], Some(Mode::Basename)));
-        for option in ["-t", "-e", "-b", "-f"] {
+        for option in ["-t", "-e", "-b", "-f", "-c", "--path"] {
             assert!(parse_str(option).is_err(), "{} without substring", option);
         }
     }
@@ -140,6 +149,12 @@ mod tests {
     fn complete_takes_any_number_of_substrings() {
         assert_eq!(parse_str("--complete"), Ok(Command::Complete(vec![])));
         assert_eq!(parse_str("--complete foo"), Ok(Command::Complete(vec!["foo".to_string()])));
+    }
+
+    #[test]
+    fn projects_take_any_number_of_substrings() {
+        assert_eq!(parse_str("-p"), Ok(Command::Projects(vec![])));
+        assert_eq!(parse_str("-p foo"), Ok(Command::Projects(vec!["foo".to_string()])));
     }
 
     #[test]

@@ -29,6 +29,8 @@ Mandatory arguments to long options are mandatory for short options too.
   -                          go to the previous directory.
   =                          go to the last visited directory.
   -b SUBSTRING               force substring matching by basename.
+  -c SUBSTRING               like SUBSTRING, but only inside the current git
+                               repository.
       --complete [SUBSTRING] print the matching directories, one per line
                                (used by the tab completion of the shell).
   --database-path            show the path of the directories database.
@@ -37,6 +39,11 @@ Mandatory arguments to long options are mandatory for short options too.
   -l [NUMBER]                list a certain NUMBER of directories by 'frecency';
                                if no NUMBER is provided, the max_results number
                                from configuration is used.
+  -p [SUBSTRING]             choose among the git repositories of the visited
+                               directories (that contain SUBSTRING), the ones
+                               used the most first.
+      --path SUBSTRING       print the best match instead of going to it (e.g.
+                               'cp file (cz --path data)').
   -r                         remove a directory from the database, interactively.
   -s                         show the directories with their scores and visits.
   -t SUBSTRING               force substring matching by shortest path.

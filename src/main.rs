@@ -73,6 +73,13 @@ fn main() {
         Command::Find(patterns) => app.list_matching_dirs(&patterns),
         Command::Up(pattern) => app.go_up(pattern.as_deref()),
         Command::Scores => app.show_scores(),
+        Command::Projects(patterns) => app.go_to_project(&patterns),
+        Command::InProject(patterns) => app.cd_in_project(&patterns),
+        Command::PrintPath(patterns) => {
+            // For other commands: the database does not change
+            app.print_path(&patterns);
+            return;
+        }
         Command::Complete(patterns) => {
             // Called on every Tab: the database does not change
             app.complete(&patterns);

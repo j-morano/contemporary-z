@@ -1,5 +1,6 @@
 use std::fs;
 use std::env;
+use std::path::Path;
 use std::process::exit;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -63,6 +64,20 @@ pub(crate) fn contains(text: &str, pattern: &str) -> bool {
     } else {
         text.to_lowercase().contains(pattern)
     }
+}
+
+
+/// Whether `path` is `dir` or is inside it.
+pub(crate) fn is_inside(path: &str, dir: &str) -> bool {
+    path == dir || path.starts_with(&format!("{}/", dir))
+}
+
+
+/// The closest directory, from `path` up, that is the root of a git
+/// repository.
+pub(crate) fn git_root(path: &str) -> Option<String> {
+    let root = Path::new(path).ancestors().find(|dir| dir.join(".git").exists())?;
+    root.to_str().map(String::from)
 }
 
 
