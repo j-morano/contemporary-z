@@ -37,6 +37,11 @@ fn main() {
             Err(_) => usage_error("arguments must be valid UTF-8"),
         }
     }
+    // '-n' (before anything else) includes the directories on network mounts
+    let with_network = args.first().is_some_and(|arg| arg == "-n");
+    if with_network {
+        args.remove(0);
+    }
     let command = match cli::parse(&args) {
         Ok(command) => command,
         Err(message) => usage_error(&message),
@@ -60,7 +65,7 @@ fn main() {
 
     let config = Config::load();
     let db = Database::load(&config.database_path);
-    let app = &mut App::new(config, db);
+    let app = &mut App::new(config, db, with_network);
     match command {
         Command::Help | Command::Version => unreachable!(),
         Command::DatabasePath => app.show_database_path(),

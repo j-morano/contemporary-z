@@ -39,6 +39,10 @@ Mandatory arguments to long options are mandatory for short options too.
   -l [NUMBER]                list a certain NUMBER of directories by 'frecency';
                                if no NUMBER is provided, the max_results number
                                from configuration is used.
+  -n OPTION...               include the directories on network mounts (e.g.
+                               sshfs, NFS, SMB), which are left out otherwise.
+                               It goes before anything else, e.g. 'z -n -p' or
+                               'z -n foo'.
   -p [SUBSTRING]             choose among the git repositories of the visited
                                directories (that contain SUBSTRING), the ones
                                used the most first.

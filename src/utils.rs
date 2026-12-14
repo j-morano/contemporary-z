@@ -67,6 +67,29 @@ pub(crate) fn contains(text: &str, pattern: &str) -> bool {
 }
 
 
+/// File system types of network mounts.
+const NETWORK_FS: [&str; 12] = [
+    "nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "fuse.rclone",
+    "fuse.gvfsd-fuse", "davfs", "9p", "ceph", "afs",
+];
+
+
+/// The mount points of network file systems (from `/proc/mounts`).
+pub(crate) fn network_mounts() -> Vec<String> {
+    let mounts = fs::read_to_string("/proc/mounts").unwrap_or_default();
+    let mut points = Vec::new();
+    for line in mounts.lines() {
+        // device, mount point, file system type, ...
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() > 2 && NETWORK_FS.contains(&fields[2]) {
+            // Spaces are written as '\040'
+            points.push(fields[1].replace("\\040", " "));
+        }
+    }
+    points
+}
+
+
 /// Whether `path` is `dir` or is inside it.
 pub(crate) fn is_inside(path: &str, dir: &str) -> bool {
     path == dir || path.starts_with(&format!("{}/", dir))

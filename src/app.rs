@@ -6,19 +6,30 @@ use crate::config::{Config, Mode};
 use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
 use crate::search::{find_dirs, fuzzy_matches, Found};
-use crate::utils::{canonical_dir, contains, fail, get_home_dir, git_root, is_inside, write_dir};
+use crate::utils::{
+    canonical_dir, contains, fail, get_home_dir, git_root, is_inside, network_mounts, write_dir,
+};
 
 
 pub(crate) struct App {
     config: Config,
     ui: Ui,
     db: Database,
+    /// Mount points whose directories are left out (network mounts, unless
+    /// `-n` is given).
+    left_out: Vec<String>,
 }
 
 
 impl App {
-    pub(crate) fn new(config: Config, db: Database) -> App {
-        App { ui: Ui::new(config.clone()), config, db }
+    pub(crate) fn new(config: Config, db: Database, with_network: bool) -> App {
+        let left_out = if with_network { Vec::new() } else { network_mounts() };
+        App { ui: Ui::new(config.clone()), config, db, left_out }
+    }
+
+
+    fn left_out(&self, dir_name: &str) -> bool {
+        self.left_out.iter().any(|mount| is_inside(dir_name, mount))
     }
 
 
@@ -37,6 +48,8 @@ impl App {
     /// Existing directories that match, best score first.
     fn existing(&self, patterns: &[String]) -> Vec<Directory> {
         let mut dirs = self.db.matching(patterns);
+        // Checked first: on network mounts, existence checks are slow
+        dirs.retain(|dir| !self.left_out(&dir.name));
         dirs.retain(|dir| Path::new(&dir.name).exists());
         dirs
     }
@@ -128,7 +141,9 @@ impl App {
     fn guesses(&self, patterns: &[String], project: Option<&str>) -> Vec<Directory> {
         let home = get_home_dir();
         let root = project.unwrap_or(home.trim_end_matches('/'));
-        match find_dirs(root, patterns, &self.config.skip) {
+        let mut skip = self.config.skip.clone();
+        skip.extend(self.left_out.iter().cloned());
+        match find_dirs(root, patterns, &skip) {
             Found::Exact(found) => found.into_iter().map(Directory::unvisited).collect(),
             Found::Fuzzy(found) => {
                 let mut dirs = self.visited(&[], project);
@@ -260,7 +275,11 @@ impl App {
 
     /// The `n`-th most recently accessed directory that still exists.
     fn nth_recent(&self, n: usize) -> Option<String> {
-        self.db.by_recency().into_iter().filter(|dir| Path::new(dir).is_dir()).nth(n)
+        self.db
+            .by_recency()
+            .into_iter()
+            .filter(|dir| !self.left_out(dir) && Path::new(dir).is_dir())
+            .nth(n)
     }
 
 
