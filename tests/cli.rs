@@ -49,6 +49,11 @@ impl Home {
 
     /// Run `cz args` in `cwd`, typing `input` at the prompts.
     fn run_in(&self, cwd: &str, args: &[&str], input: &str) -> Run {
+        self.run_with(cwd, args, input, &[])
+    }
+
+    /// Like `run_in`, with the environment variables `vars`.
+    fn run_with(&self, cwd: &str, args: &[&str], input: &str, vars: &[(&str, String)]) -> Run {
         let path_file = self.path.join("cz_path");
         let _ = fs::remove_file(&path_file);
         let mut child = Command::new(env!("CARGO_BIN_EXE_cz"))
@@ -56,6 +61,7 @@ impl Home {
             .current_dir(cwd)
             .env("HOME", &self.path)
             .env("CZ_PATH_FILE", &path_file)
+            .envs(vars.iter().map(|(name, value)| (name, value)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -294,6 +300,41 @@ fn version() {
     assert_eq!(run.stdout.trim(), format!("cz {}", env!("CARGO_PKG_VERSION")));
 }
 
+
+
+#[test]
+fn copy_to_the_clipboard() {
+    let home = Home::new("copy", "");
+    let alpha = home.dir("alpha");
+    home.run(&[&alpha], "");
+    // A fake wl-copy that saves what it gets
+    let bin = home.dir(".bin");
+    let copied = home.path.join("copied");
+    let script = format!("#!/bin/sh\ncat > '{}'\n", copied.display());
+    fs::write(format!("{}/wl-copy", bin), script).unwrap();
+    Command::new("chmod").args(["+x", &format!("{}/wl-copy", bin)]).status().unwrap();
+    let vars = [
+        ("PATH", format!("{}:/usr/bin:/bin", bin)),
+        ("WAYLAND_DISPLAY", "wayland-test".to_string()),
+    ];
+    let before = home.database();
+
+    let run = home.run_with(&alpha, &["-y"], "", &vars);
+    assert_eq!((run.code, run.stdout.trim()), (0, "Copied ~/alpha"));
+    assert_eq!(fs::read_to_string(&copied).unwrap(), alpha);
+    fs::remove_file(&copied).unwrap();
+    let cwd = home.path.join(".cwd");
+    let run = home.run_with(cwd.to_str().unwrap(), &["-y", "alp"], "", &vars);
+    assert_eq!(run.code, 0);
+    assert_eq!(fs::read_to_string(&copied).unwrap(), alpha);
+    assert_eq!(home.database(), before);
+
+    // Without any clipboard tool
+    let empty = home.dir(".empty");
+    let run = home.run_with(&alpha, &["-y"], "", &[("PATH", empty)]);
+    assert_eq!(run.code, 1);
+    assert!(run.stderr.contains("no clipboard tool found"), "{}", run.stderr);
+}
 
 /// The shell files of the repository, as `source` commands.
 fn source(files: &[&str]) -> String {

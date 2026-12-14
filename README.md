@@ -17,7 +17,7 @@
 * **Frecency**: `z proj` goes to the most frequently and recently used directory whose path contains `proj` (`z proj src` narrows it down). Lowercase substrings ignore case.
 * **Finds directories you have never visited**: if nothing matches, it searches your home directory, and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
 * **Projects**: `z -p` lists your git repositories, the most used first; `z -c foo` searches only inside the current one; `z -u` goes up to its root (and `z -u foo` to the closest parent whose name contains `foo`).
-* **Handy shortcuts**: `z -` goes back, and `cz --path foo` prints the best match for use in other commands.
+* **Handy shortcuts**: `z -` goes back, `z -y` copies the current directory to the clipboard, and `cz --path foo` prints the best match for use in other commands.
 * **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
 
 ## Installation
@@ -195,6 +195,8 @@ Other:
   -n OPTION...            include the directories on network mounts; it goes
                             first, e.g. 'z -n -p' or 'z -n foo'
   --path SUBSTRING...     print the best match instead of going to it
+  -y [SUBSTRING...]       copy the current directory (or the best match) to
+                            the clipboard (with wl-copy, xclip or xsel)
   -h, --help              show this help
   -v, --version           show the version
 

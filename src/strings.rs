@@ -59,6 +59,8 @@ Other:
   -n OPTION...            include the directories on network mounts; it goes
                             first, e.g. 'z -n -p' or 'z -n foo'
   --path SUBSTRING...     print the best match instead of going to it
+  -y [SUBSTRING...]       copy the current directory (or the best match) to
+                            the clipboard (with wl-copy, xclip or xsel)
   -h, --help              show this help
   -v, --version           show the version
 

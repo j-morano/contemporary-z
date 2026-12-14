@@ -29,6 +29,8 @@ pub(crate) enum Command {
     InProject(Vec<String>),
     /// `--path SUBSTRING...`
     PrintPath(Vec<String>),
+    /// `-y [SUBSTRING]...`
+    Copy(Vec<String>),
     /// A dir or substrings; `mode` overrides the configured one.
     Cd { patterns: Vec<String>, mode: Option<Mode> },
 }
@@ -67,6 +69,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         "-p" => Ok(Command::Projects(rest.to_vec())),
         "-c" => Ok(Command::InProject(substrings(first, rest)?)),
         "--path" => Ok(Command::PrintPath(substrings(first, rest)?)),
+        "-y" => Ok(Command::Copy(rest.to_vec())),
         "-u" => match rest {
             [] => Ok(Command::Up(None)),
             [pattern] => Ok(Command::Up(Some(pattern.clone()))),

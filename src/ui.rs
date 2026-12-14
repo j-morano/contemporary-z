@@ -137,7 +137,7 @@ impl Ui {
 
     /// `path` with '/home/<user>' replaced by '~' and '(/run)/media/<user>'
     /// by '>' (if `compact_paths` is set).
-    fn display_path(&self, path: &str) -> String {
+    pub(crate) fn display_path(&self, path: &str) -> String {
         if !self.config.compact_paths {
             return path.to_string();
         }

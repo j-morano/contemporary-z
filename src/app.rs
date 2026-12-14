@@ -7,7 +7,8 @@ use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
 use crate::search::{find_dirs, fuzzy_matches, Found};
 use crate::utils::{
-    canonical_dir, contains, fail, get_home_dir, git_root, is_inside, network_mounts, write_dir,
+    canonical_dir, contains, copy_to_clipboard, fail, get_home_dir, git_root, is_inside,
+    network_mounts, write_dir,
 };
 
 
@@ -166,6 +167,25 @@ impl App {
             Some(dir) => println!("{}", dir.name),
             None => fail("no matching directory"),
         }
+    }
+
+
+    /// `-y`: copy the current directory (or the best match) to the
+    /// clipboard.
+    pub(crate) fn copy_path(&self, patterns: &[String]) {
+        let dir = if patterns.is_empty() {
+            match canonical_dir(".") {
+                Some(current) => current,
+                None => fail("cannot access the current directory"),
+            }
+        } else {
+            match self.existing(patterns).into_iter().next() {
+                Some(dir) => dir.name,
+                None => fail("no matching directory"),
+            }
+        };
+        copy_to_clipboard(&dir);
+        self.ui.show_message(&format!("Copied {}", self.ui.display_path(&dir)));
     }
 
 

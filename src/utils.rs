@@ -3,9 +3,9 @@
 
 use std::fs;
 use std::env;
-use std::io::{self, IsTerminal};
+use std::io::{self, IsTerminal, Write};
 use std::path::Path;
-use std::process::exit;
+use std::process::{exit, Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 
@@ -114,6 +114,38 @@ pub(crate) fn fail(message: &str) -> ! {
     let _ = fs::write(path_file(), "");
     eprintln!("cz: {}", message);
     exit(1);
+}
+
+
+/// Copy `text` to the clipboard with the tool of the session: `wl-copy`
+/// (Wayland), or `xclip` or `xsel` (X11).
+pub(crate) fn copy_to_clipboard(text: &str) {
+    let mut tools = vec![vec!["xclip", "-selection", "clipboard"], vec!["xsel", "--clipboard", "--input"]];
+    if env::var_os("WAYLAND_DISPLAY").is_some() {
+        tools.insert(0, vec!["wl-copy"]);
+    }
+    for tool in tools {
+        // The tools keep running in the background to serve the clipboard,
+        // so they must not keep the output of cz open
+        let spawned = Command::new(tool[0])
+            .args(&tool[1..])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match spawned {
+            Ok(child) => child,
+            // Not installed: try the next one
+            Err(_) => continue,
+        };
+        // The input is closed at the end of the statement
+        let written = child.stdin.take().unwrap().write_all(text.as_bytes()).is_ok();
+        if written && child.wait().is_ok_and(|status| status.success()) {
+            return;
+        }
+        fail(&format!("{} could not copy to the clipboard", tool[0]));
+    }
+    fail("no clipboard tool found (install wl-clipboard or xclip)");
 }
 
 
