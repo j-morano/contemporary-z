@@ -8,10 +8,9 @@ mod strings;
 mod ui;
 
 
-use utils::write_dir;
+use utils::{colors_enabled, write_dir};
 
 use std::env;
-use std::io::{self, IsTerminal};
 use std::process::exit;
 use crate::cli::Command;
 use crate::app::App;
@@ -56,7 +55,7 @@ fn main() {
     match command {
         Command::Help => {
             // Colors only for terminals, so the help can also be piped
-            if io::stdout().is_terminal() {
+            if colors_enabled() {
                 println!("{}", colored_help(HELP));
             } else {
                 println!("{}", HELP);
@@ -64,7 +63,7 @@ fn main() {
             return;
         }
         Command::Version => {
-            println!("Version: {}", env!("CARGO_PKG_VERSION"));
+            println!("cz {}", env!("CARGO_PKG_VERSION"));
             return;
         }
         _ => {}

@@ -3,22 +3,15 @@
 
 use std::io;
 use std::io::prelude::*;
-use std::process::exit;
 
 use crate::config::{Config, Theme};
 use crate::db::Directory;
-use crate::utils::{get_home_dir, get_user, write_dir};
+use crate::utils::{colors_enabled, fail, get_home_dir, get_user};
 
 
 // ANSI colour codes
 const GREEN: u8 = 32;
 const BLUE: u8 = 34;
-const MAGENTA: u8 = 35;
-
-
-fn bold(text: &str) -> String {
-    format!("\x1b[1m{}\x1b[0m", text)
-}
 
 
 /// `help` with colors, like the help of cargo: bold green headers (e.g.
@@ -79,6 +72,8 @@ fn colored_terms(terms: &str) -> String {
 
 pub(crate) struct Ui {
     config: Config,
+    /// See `colors_enabled`.
+    colors: bool,
 }
 
 
@@ -99,27 +94,26 @@ fn replace_path_prefix(path: &str, prefix: &str, replacement: &str) -> Option<St
 
 impl Ui {
     pub(crate) fn new(config: Config) -> Ui {
-        Ui { config }
+        Ui { config, colors: colors_enabled() }
     }
 
 
     /// `text` in bold and in `color` (one of the ANSI codes above; the bright
     /// theme uses their bright variants).
     fn colored(&self, color: u8, text: &str) -> String {
+        if !self.colors {
+            return text.to_string();
+        }
         let color = if self.config.theme == Theme::Bright { color + 60 } else { color };
         format!("\x1b[1;{}m{}\x1b[0m", color, text)
     }
 
 
-    /// Print an error and exit with status 1, telling the shell not to cd.
-    pub(crate) fn show_error(&self, text: &str, error: &str) -> ! {
-        write_dir("".to_string());
-        if error.is_empty() {
-            println!("{}", self.colored(MAGENTA, text));
-        } else {
-            println!("{}: {}", self.colored(MAGENTA, text), error);
+    fn bold(&self, text: &str) -> String {
+        if !self.colors {
+            return text.to_string();
         }
-        exit(1);
+        format!("\x1b[1m{}\x1b[0m", text)
     }
 
 
@@ -135,7 +129,7 @@ impl Ui {
         print!("Number: ");
         let _ = io::stdout().flush();
         match io::stdin().read_line(&mut line) {
-            Ok(0) | Err(_) => self.show_error("No dir selected", ""),
+            Ok(0) | Err(_) => fail("no directory selected"),
             Ok(_) => line.trim().to_string(),
         }
     }
@@ -164,7 +158,7 @@ impl Ui {
     /// `max_results` if `max_num` is 0.
     pub(crate) fn list_dirs(&self, dirs: &[Directory], max_num: usize) {
         if dirs.is_empty() {
-            self.show_message("No dirs");
+            self.show_message("No matching directories");
             return;
         }
         let max_results = if max_num == 0 { self.config.max_results } else { max_num };
@@ -172,7 +166,7 @@ impl Ui {
             let name = self.display_path(&dir.name);
             // The number also goes at the end, close to where long paths end
             let number = (i + 1).to_string();
-            println!("{}) {} {}", bold(&number), self.colored(BLUE, &name), number);
+            println!("{}) {} {}", self.bold(&number), self.colored(BLUE, &name), number);
         }
     }
 
@@ -180,10 +174,10 @@ impl Ui {
     /// Print `dirs` with their scores and visits.
     pub(crate) fn list_scores(&self, dirs: &[Directory]) {
         if dirs.is_empty() {
-            self.show_message("No dirs");
+            self.show_message("No matching directories");
             return;
         }
-        println!("{}", bold(&format!("{:>10} {:>7}  directory", "score", "visits")));
+        println!("{}", self.bold(&format!("{:>10} {:>7}  directory", "score", "visits")));
         for dir in dirs {
             let name = self.display_path(&dir.name);
             println!("{:>10.0} {:>7.1}  {}", dir.score, dir.counter, self.colored(BLUE, &name));
@@ -212,10 +206,10 @@ impl Ui {
     fn parse_number(&self, selected: &str, max_num: usize) -> usize {
         let number = match selected.parse::<usize>() {
             Ok(number) => number,
-            Err(error) => self.show_error("No dir selected", &error.to_string()),
+            Err(_) => fail(&format!("invalid selection '{}'", selected)),
         };
         if number > max_num || number < 1 {
-            self.show_error("Invalid number", &format!("{} > {}", number, max_num));
+            fail(&format!("invalid selection '{}' (1-{})", number, max_num));
         }
         number
     }
@@ -226,7 +220,7 @@ impl Ui {
     /// there are no directories.
     pub(crate) fn select_dir(&self, dirs: &[Directory]) -> Option<String> {
         if dirs.is_empty() {
-            self.show_message("No dirs");
+            self.show_message("No matching directories");
             return None;
         }
         let page_size = self.config.max_results;

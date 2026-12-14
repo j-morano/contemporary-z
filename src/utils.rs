@@ -1,5 +1,6 @@
 use std::fs;
 use std::env;
+use std::io::{self, IsTerminal};
 use std::path::Path;
 use std::process::exit;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -104,9 +105,18 @@ pub(crate) fn git_root(path: &str) -> Option<String> {
 }
 
 
-/// Report an error that is not the user's fault (e.g. a file that cannot be
-/// written) and exit with status 1.
+/// Report an error and exit with status 1.
 pub(crate) fn fail(message: &str) -> ! {
+    // Tell the shell not to cd (ignoring errors: this may be one of them)
+    let _ = fs::write(path_file(), "");
     eprintln!("cz: {}", message);
     exit(1);
+}
+
+
+/// Whether to use colors: only in terminals, and not if the `NO_COLOR`
+/// environment variable is set (see <https://no-color.org>).
+pub(crate) fn colors_enabled() -> bool {
+    let no_color = env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+    io::stdout().is_terminal() && !no_color
 }

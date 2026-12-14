@@ -71,7 +71,7 @@ impl App {
     pub(crate) fn do_cd(&mut self, patterns: &[String], forced: Option<Mode>) {
         let first = match patterns.first() {
             Some(first) => first.as_str(),
-            None => self.ui.show_error("No directory or substring provided", ""),
+            None => fail("no directory or substring provided"),
         };
 
         // If it is a dir AND exists in the FS, cd to it (adding it to the table)
@@ -88,7 +88,7 @@ impl App {
     pub(crate) fn cd_in_project(&mut self, patterns: &[String]) {
         match canonical_dir(".").and_then(|current| git_root(&current)) {
             Some(root) => self.cd_by_substrings(patterns, self.config.substring, Some(&root)),
-            None => self.ui.show_error("Not in a git repository", ""),
+            None => fail("not in a git repository"),
         }
     }
 
@@ -129,7 +129,7 @@ impl App {
         };
         match selected {
             Some(dir) => self.direct_cd(dir),
-            None => self.ui.show_message("No dirs"),
+            None => self.ui.show_message("No matching directories"),
         }
     }
 
@@ -224,7 +224,7 @@ impl App {
     pub(crate) fn remove_dirs(&mut self, patterns: &[String]) {
         let dirs = self.existing(patterns);
         if dirs.is_empty() {
-            self.ui.show_message("No dirs");
+            self.ui.show_message("No matching directories");
             return;
         }
         for dir_name in self.ui.select_dirs(&dirs) {
@@ -239,7 +239,7 @@ impl App {
     pub(crate) fn go_up(&mut self, pattern: Option<&str>) {
         let current = match canonical_dir(".") {
             Some(current) => current,
-            None => self.ui.show_error("Cannot access the current directory", ""),
+            None => fail("cannot access the current directory"),
         };
         let found = Path::new(&current).ancestors().skip(1).find(|dir| match pattern {
             Some(pattern) => match dir.file_name() {
@@ -250,7 +250,7 @@ impl App {
         });
         match found.and_then(|dir| dir.to_str()) {
             Some(dir) => self.direct_cd(dir.to_string()),
-            None => self.ui.show_message("No dirs"),
+            None => self.ui.show_message("No matching directories"),
         }
     }
 
@@ -287,7 +287,7 @@ impl App {
     pub(crate) fn go_to_last(&mut self) {
         match self.nth_recent(0) {
             Some(dir) => self.direct_cd(dir),
-            None => self.ui.show_message("No dirs"),
+            None => self.ui.show_message("No matching directories"),
         }
     }
 
@@ -296,7 +296,7 @@ impl App {
     pub(crate) fn go_to_previous(&mut self) {
         match self.nth_recent(1) {
             Some(dir) => self.direct_cd(dir),
-            None => self.ui.show_message("No dirs"),
+            None => self.ui.show_message("No matching directories"),
         }
     }
 }
