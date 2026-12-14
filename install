@@ -20,7 +20,7 @@ update = False
 # Repository files (used when installing from source)
 src_path = '.'
 # Valid shells to install contemporary-z for
-valid_shells = ['bash', 'zsh', 'fish']
+valid_shells = ['bash', 'fish']
 
 REPOSITORY = 'https://github.com/j-morano/contemporary-z'
 RAW_FILES = 'https://raw.githubusercontent.com/j-morano/contemporary-z/main'
@@ -58,9 +58,9 @@ def setup_fish():
     write_file(z_fish_comp_path, fetch('z-completions.fish'))
 
 
-def setup_posix(shell_name):
-    rc_path = expandvars(f'$HOME/.{shell_name}rc')
-    print(f'Setting up cz for {shell_name} ({rc_path}).')
+def setup_bash():
+    rc_path = expandvars('$HOME/.bashrc')
+    print(f'Setting up cz for bash ({rc_path}).')
     rc_contents = ''
     if os.path.exists(rc_path):
         with open(rc_path) as fp:
@@ -182,10 +182,8 @@ if shell is None or not is_valid_shell(shell):
 
 if 'fish' in shell:
     setup_fish()
-elif 'zsh' in shell:
-    setup_posix('zsh')
 elif 'bash' in shell:
-    setup_posix('bash')
+    setup_bash()
 
 print('''\
 Done! Please restart your shell.

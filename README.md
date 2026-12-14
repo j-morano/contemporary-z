@@ -24,7 +24,7 @@
 
 ### Availability
 
-Linux, with [fish](https://github.com/fish-shell/fish-shell), [Bash](https://www.gnu.org/software/bash/) or [Zsh](https://www.zsh.org/). Other shells only need a translation of the small `z` function (see `z.sh` and `z.fish`).
+Linux, with [fish](https://github.com/fish-shell/fish-shell) or [Bash](https://www.gnu.org/software/bash/). Other shells only need a translation of the small `z` function (see `z.sh` and `z.fish`).
 
 ### Install/update using installation script (recommended)
 
@@ -61,17 +61,15 @@ mkdir -p $HOME/.config/fish/completions
 mv z-completions.fish $HOME/.config/fish/completions/z.fish
 ```
 
-#### Bash/Zsh
+#### Bash
 
 ```shell
 wget https://github.com/j-morano/contemporary-z/releases/latest/download/cz
 chmod +x cz
 mv cz $HOME/.local/bin/
 wget https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh
-cat z.sh >> $HOME/.bashrc  # or $HOME/.zshrc
+cat z.sh >> $HOME/.bashrc
 ```
-
-`z.sh` includes the tab completion. In Zsh, it needs the completion system, so `z.sh` must go after `compinit` in `.zshrc` (frameworks such as Oh My Zsh run it for you).
 
 #### Update
 
@@ -84,7 +82,7 @@ mv cz $HOME/.local/bin/
 Then update the shell function too, since it may have changed:
 
 * Fish: download `z.fish` (and `z-completions.fish`) again and move them as above.
-* Bash/Zsh: replace the `z` function in your `.bashrc`/`.zshrc` with the contents of [`z.sh`](https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh).
+* Bash: replace the `z` function (and its tab completion) in your `.bashrc` with the contents of [`z.sh`](https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh).
 
 ### Install manually from source
 
@@ -123,9 +121,9 @@ cp z.fish $HOME/.config/fish/functions
 cp z-completions.fish $HOME/.config/fish/completions/z.fish
 ```
 
-##### Bash/Zsh
+##### Bash
 
-Add the code from `z.sh` to `.bashrc` (or `.zshrc`). For example:
+Add the code from `z.sh` (the function and its tab completion) to `.bashrc`:
 
 ```shell
 cat z.sh >> $HOME/.bashrc
