@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::config::{Config, Mode};
 use crate::db::{pick, Database, Directory};
 use crate::ui::Ui;
-use crate::search::find_dirs;
+use crate::search::{find_dirs, fuzzy_matches, Found};
 use crate::utils::{canonical_dir, get_home_dir, write_dir};
 
 
@@ -71,14 +71,9 @@ impl App {
     fn cd_by_substrings(&mut self, patterns: &[String], mode: Mode) {
         let dirs = self.existing(patterns);
         if dirs.is_empty() {
-            // Not in the database: search the home directory. The results
-            // are guesses, so the user always chooses.
-            let home = get_home_dir();
-            let found: Vec<Directory> = find_dirs(home.trim_end_matches('/'), patterns)
-                .into_iter()
-                .map(Directory::unvisited)
-                .collect();
-            if let Some(dir) = self.ui.select_dir(&found) {
+            // The results are guesses, so the user always chooses
+            let guesses = self.guesses(patterns);
+            if let Some(dir) = self.ui.select_dir(&guesses) {
                 self.direct_cd(dir);
             }
             return;
@@ -92,6 +87,35 @@ impl App {
         match selected {
             Some(dir) => self.direct_cd(dir),
             None => self.ui.show_message("No dirs"),
+        }
+    }
+
+
+    /// For when no directory in the database matches: the directories under
+    /// the home directory that match or, if there are none, the ones that
+    /// match fuzzily, the ones in the database (best score first) before the
+    /// rest.
+    fn guesses(&self, patterns: &[String]) -> Vec<Directory> {
+        let home = get_home_dir();
+        let home = home.trim_end_matches('/');
+        let skip: Vec<String> = self
+            .config
+            .skip
+            .iter()
+            .map(|dir| format!("{}/{}", home, dir.trim_matches('/')))
+            .collect();
+        match find_dirs(home, patterns, &skip) {
+            Found::Exact(found) => found.into_iter().map(Directory::unvisited).collect(),
+            Found::Fuzzy(found) => {
+                let mut dirs = self.existing(&[]);
+                dirs.retain(|dir| fuzzy_matches(&dir.name, patterns));
+                for name in found {
+                    if !dirs.iter().any(|dir| dir.name == name) {
+                        dirs.push(Directory::unvisited(name));
+                    }
+                }
+                dirs
+            }
         }
     }
 

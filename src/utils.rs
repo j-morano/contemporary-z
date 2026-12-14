@@ -55,6 +55,17 @@ pub(crate) fn write_dir(path: String) {
 }
 
 
+/// Whether `text` contains `pattern`, ignoring case if `pattern` has no
+/// uppercase letters ("smart case").
+pub(crate) fn contains(text: &str, pattern: &str) -> bool {
+    if pattern.chars().any(char::is_uppercase) {
+        text.contains(pattern)
+    } else {
+        text.to_lowercase().contains(pattern)
+    }
+}
+
+
 /// Report an error that is not the user's fault (e.g. a file that cannot be
 /// written) and exit with status 1.
 pub(crate) fn fail(message: &str) -> ! {

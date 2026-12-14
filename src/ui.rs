@@ -58,8 +58,11 @@ impl Ui {
     /// Print an error and exit with status 1, telling the shell not to cd.
     pub(crate) fn show_error(&self, text: &str, error: &str) -> ! {
         write_dir("".to_string());
-        let joint = if error.is_empty() { "" } else { ":" };
-        println!("{}{} {}", self.colored(MAGENTA, text), joint, error);
+        if error.is_empty() {
+            println!("{}", self.colored(MAGENTA, text));
+        } else {
+            println!("{}: {}", self.colored(MAGENTA, text), error);
+        }
         exit(1);
     }
 
@@ -69,13 +72,16 @@ impl Ui {
     }
 
 
+    /// The line that the user types. Exits if there is no input (e.g. on
+    /// Ctrl-D).
     fn prompt(&self) -> String {
         let mut line = String::new();
         print!("Number: ");
-        // On errors, the line is empty: nothing is selected
         let _ = io::stdout().flush();
-        let _ = io::stdin().read_line(&mut line);
-        line.replace('\n', "")
+        match io::stdin().read_line(&mut line) {
+            Ok(0) | Err(_) => self.show_error("No dir selected", ""),
+            Ok(_) => line.trim().to_string(),
+        }
     }
 
 
@@ -139,8 +145,9 @@ impl Ui {
     }
 
 
-    /// Show the directories, paginated, and ask for one of them (`e` shows the
-    /// next page). Returns `None` if there are no directories.
+    /// Show the directories, paginated, and ask for one of them (Enter alone
+    /// selects the first one, `e` shows the next page). Returns `None` if
+    /// there are no directories.
     pub(crate) fn select_dir(&self, dirs: &[Directory]) -> Option<String> {
         if dirs.is_empty() {
             self.show_message("No dirs");
@@ -153,18 +160,21 @@ impl Ui {
         loop {
             let start = page * page_size;
             let dirs_to_show = &dirs[start..];
-            println!("[{}/{}]", page + 1, number_of_pages);
+            let hint = if number_of_pages > 1 { " (e: next page)" } else { "" };
+            println!("[{}/{}]{}", page + 1, number_of_pages, hint);
             self.list_dirs(dirs_to_show, 0);
 
             let selected = self.prompt();
-            if selected != "e" {
-                let n = self.parse_number(&selected, dirs_to_show.len().min(page_size));
-                return Some(dirs[start + n - 1].name.clone());
+            if selected == "e" {
+                page = (page + 1) % number_of_pages;
+                continue;
             }
-            page += 1;
-            if page >= number_of_pages {
-                page = 0;
-            }
+            let n = if selected.is_empty() {
+                1
+            } else {
+                self.parse_number(&selected, dirs_to_show.len().min(page_size))
+            };
+            return Some(dirs[start + n - 1].name.clone());
         }
     }
 }

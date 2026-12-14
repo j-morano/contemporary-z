@@ -151,16 +151,19 @@ FUNCTIONALITY:
     available) and adds it to the directories database (if it is not already
     added).
   * If a substring or substrings are introduced, 'cz' searches in the database
-    for coincidences. The selected directory will depend on the 'substring'
+    for coincidences. Case is ignored for substrings without uppercase
+    letters. The selected directory will depend on the 'substring'
     configuration option (see Configuration section below). If there is only
     one result, it always 'cd's to it, regardless of the option. If there are
     no results, 'cz' searches the directories under the home directory
-    (except hidden ones, node_modules, target, __pycache__ and venv), and the
-    closest matches to the home directory are listed to select one of them.
-    If there are still no results, the search is fuzzy: case and accents are
-    ignored, and the letters of the last substring must appear in order in
-    the directory name (e.g. 'cntz' matches 'Contemporary-Z'). The shortest
-    names are listed first.
+    (except hidden ones, node_modules, target, __pycache__, venv and the ones
+    in the 'skip' option), and the closest matches to the home directory are
+    listed to select one of them. If there are still no results, the search
+    is fuzzy, both in the database and in the home directory: case and
+    accents are ignored, and the letters of the last substring must appear in
+    order in the directory name (e.g. 'cntz' matches 'Contemporary-Z').
+  * In the selection lists, Enter alone selects the first directory, and 'e'
+    shows the next page.
 
 OPTIONS:
 Mandatory arguments to long options are mandatory for short options too.
@@ -213,6 +216,9 @@ Configuration options:
       it is exceeded, all the counters are scaled down (to 90% of max_age) and
       the directories that fall below 1 visit are forgotten. Higher values keep
       more history.
+  skip: strings separated by spaces. Directories (relative to the home
+      directory, e.g. 'Downloads/old') that are not searched when the database
+      has no results.
 
 
 Default config:
@@ -225,6 +231,7 @@ compact_paths = true
 database_path = $HOME/.local/share/contemporary-z/directories.dir
 substring = score
 max_age = 10000
+skip =
 -------------------------------------------------------------------
 
 Source code: <https://github.com/j-morano/contemporary-z>

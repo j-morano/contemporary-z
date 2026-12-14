@@ -35,6 +35,9 @@ pub(crate) struct Config {
     pub(crate) substring: Mode,
     /// Limit of the sum of all the visit counters (see `Database::age`).
     pub(crate) max_age: usize,
+    /// Directories (relative to the home directory) that the search of the
+    /// home directory skips.
+    pub(crate) skip: Vec<String>,
 }
 
 fn expand_home(path: &str) -> String {
@@ -51,6 +54,7 @@ impl Default for Config {
             database_path: expand_home("$HOME/.local/share/contemporary-z/directories.dir"),
             substring: Mode::Score,
             max_age: 10000,
+            skip: Vec::new(),
         }
     }
 }
@@ -84,6 +88,7 @@ impl Config {
                 self.max_age = n;
             }
             "database_path" => self.database_path = expand_home(value),
+            "skip" => self.skip = value.split_whitespace().map(String::from).collect(),
             "substring" => {
                 self.substring = match value {
                     "shortest" => Mode::Shortest,

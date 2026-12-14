@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::config::Mode;
-use crate::utils::{fail, get_current_seconds};
+use crate::utils::{contains, fail, get_current_seconds};
 
 
 #[derive(Clone, Debug)]
@@ -167,13 +167,14 @@ impl Database {
     }
 
 
-    /// Directories (best score first) that contain all the `patterns`.
+    /// Directories (best score first) that contain all the `patterns`
+    /// (with smart case, see `contains`).
     /// Existence is not checked.
     pub(crate) fn matching(&self, patterns: &[String]) -> Vec<Directory> {
         let mut dirs: Vec<Directory> = self
             .dirs
             .iter()
-            .filter(|dir| patterns.iter().all(|p| dir.name.contains(p.as_str())))
+            .filter(|dir| patterns.iter().all(|p| contains(&dir.name, p)))
             .cloned()
             .collect();
         dirs.sort_by(|a, b| b.score.total_cmp(&a.score));
@@ -231,7 +232,7 @@ fn basename_matches(path: &str, patterns: &[String]) -> bool {
     match Path::new(path).file_name() {
         Some(basename) => {
             let basename = basename.to_string_lossy();
-            patterns.iter().all(|p| basename.contains(p.as_str()))
+            patterns.iter().all(|p| contains(&basename, p))
         }
         None => false,
     }
@@ -409,6 +410,15 @@ mod tests {
         assert_eq!(names(&d.matching(&[])), vec!["/other", "/proj/new", "/proj/old"]);
         assert_eq!(names(&d.matching(&strings(&["proj"]))), vec!["/proj/new", "/proj/old"]);
         assert_eq!(names(&d.matching(&strings(&["proj", "old"]))), vec!["/proj/old"]);
+    }
+
+
+    #[test]
+    fn matching_uses_smart_case() {
+        let d = db(vec![dir("/Downloads", 1.0, NOW), dir("/downloads-old", 1.0, NOW - 100_000)]);
+        assert_eq!(names(&d.matching(&strings(&["downloads"]))), vec!["/Downloads", "/downloads-old"]);
+        assert_eq!(names(&d.matching(&strings(&["Downloads"]))), vec!["/Downloads"]);
+        assert!(d.matching(&strings(&["DOWNLOADS"])).is_empty());
     }
 
     #[test]
