@@ -58,6 +58,10 @@ mv cz $HOME/.local/bin/
 wget https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.fish
 mkdir -p $HOME/.config/fish/functions
 mv z.fish $HOME/.config/fish/functions
+# Optional: tab completion
+wget https://raw.githubusercontent.com/j-morano/contemporary-z/main/z-completions.fish
+mkdir -p $HOME/.config/fish/completions
+mv z-completions.fish $HOME/.config/fish/completions/z.fish
 ```
 
 #### Bash/Zsh
@@ -80,7 +84,7 @@ mv cz $HOME/.local/bin/
 
 Then update the shell function too, since it may have changed:
 
-* Fish: download `z.fish` again and move it to `$HOME/.config/fish/functions`, as above.
+* Fish: download `z.fish` (and `z-completions.fish`) again and move them as above.
 * Bash/Zsh: replace the `z` function in your `.bashrc`/`.zshrc` with the contents of [`z.sh`](https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh).
 
 ### Install manually from source
@@ -112,11 +116,12 @@ $HOME/.cargo/bin/cargo install --path .
 
 ##### Fish
 
-Add the function to fish functions.
+Add the function to fish functions, and the tab completion to fish completions.
 
 ```shell
-mkdir -p $HOME/.config/fish/functions
-mv z.fish $HOME/.config/fish/functions
+mkdir -p $HOME/.config/fish/functions $HOME/.config/fish/completions
+cp z.fish $HOME/.config/fish/functions
+cp z-completions.fish $HOME/.config/fish/completions/z.fish
 ```
 
 ##### Bash/Zsh
@@ -154,8 +159,9 @@ FUNCTIONALITY:
     for coincidences. Case is ignored for substrings without uppercase
     letters. The selected directory will depend on the 'substring'
     configuration option (see Configuration section below). If there is only
-    one result, it always 'cd's to it, regardless of the option. If there are
-    no results, 'cz' searches the directories under the home directory
+    one result, it always 'cd's to it, regardless of the option. The current
+    directory is only chosen if it is the only result. If there are no
+    results, 'cz' searches the directories under the home directory
     (except hidden ones, node_modules, target, __pycache__, venv and the ones
     in the 'skip' option), and the closest matches to the home directory are
     listed to select one of them. If there are still no results, the search
@@ -170,6 +176,8 @@ Mandatory arguments to long options are mandatory for short options too.
   -                          go to the previous directory.
   =                          go to the last visited directory.
   -b SUBSTRING               force substring matching by basename.
+      --complete [SUBSTRING] print the matching directories, one per line
+                               (used by the tab completion of the shell).
   --database-path            show the path of the directories database.
   -e SUBSTRING               force substring matching by score.
   -f SUBSTRING               force substring match list for SUBSTRING

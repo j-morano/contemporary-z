@@ -69,7 +69,14 @@ impl App {
 
 
     fn cd_by_substrings(&mut self, patterns: &[String], mode: Mode) {
-        let dirs = self.existing(patterns);
+        let mut dirs = self.existing(patterns);
+        // Going to the current directory would do nothing, unless it is the
+        // only match
+        if dirs.len() > 1 {
+            if let Some(current) = canonical_dir(".") {
+                dirs.retain(|dir| dir.name != current);
+            }
+        }
         if dirs.is_empty() {
             // The results are guesses, so the user always chooses
             let guesses = self.guesses(patterns);
@@ -116,6 +123,15 @@ impl App {
                 }
                 dirs
             }
+        }
+    }
+
+
+    /// `--complete`: the matching directories (best score first), one per
+    /// line, for the tab completion of the shell.
+    pub(crate) fn complete(&self, patterns: &[String]) {
+        for dir in self.existing(patterns) {
+            println!("{}", dir.name);
         }
     }
 

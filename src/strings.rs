@@ -12,8 +12,9 @@ FUNCTIONALITY:
     for coincidences. Case is ignored for substrings without uppercase
     letters. The selected directory will depend on the 'substring'
     configuration option (see Configuration section below). If there is only
-    one result, it always 'cd's to it, regardless of the option. If there are
-    no results, 'cz' searches the directories under the home directory
+    one result, it always 'cd's to it, regardless of the option. The current
+    directory is only chosen if it is the only result. If there are no
+    results, 'cz' searches the directories under the home directory
     (except hidden ones, node_modules, target, __pycache__, venv and the ones
     in the 'skip' option), and the closest matches to the home directory are
     listed to select one of them. If there are still no results, the search
@@ -28,6 +29,8 @@ Mandatory arguments to long options are mandatory for short options too.
   -                          go to the previous directory.
   =                          go to the last visited directory.
   -b SUBSTRING               force substring matching by basename.
+      --complete [SUBSTRING] print the matching directories, one per line
+                               (used by the tab completion of the shell).
   --database-path            show the path of the directories database.
   -e SUBSTRING               force substring matching by score.
   -f SUBSTRING               force substring match list for SUBSTRING

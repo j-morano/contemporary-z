@@ -53,6 +53,9 @@ def setup_fish():
     z_fish_func_path = expandvars('$HOME/.config/fish/functions/z.fish')
     print(f' - Writing the z function to {z_fish_func_path}.')
     write_file(z_fish_func_path, fetch('z.fish'))
+    z_fish_comp_path = expandvars('$HOME/.config/fish/completions/z.fish')
+    print(f' - Writing the tab completion to {z_fish_comp_path}.')
+    write_file(z_fish_comp_path, fetch('z-completions.fish'))
 
 
 def setup_posix(shell_name):

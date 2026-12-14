@@ -71,6 +71,11 @@ fn main() {
         // Remove directories which do not exist
         Command::Sync => app.sync_dirs(),
         Command::Find(patterns) => app.list_matching_dirs(&patterns),
+        Command::Complete(patterns) => {
+            // Called on every Tab: the database does not change
+            app.complete(&patterns);
+            return;
+        }
         Command::Cd { patterns, mode } => app.do_cd(&patterns, mode),
         // No arguments: list stored dirs to select one interactively
         Command::Select => app.interactive_cd(),
