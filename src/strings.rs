@@ -15,10 +15,10 @@ FUNCTIONALITY:
     no results, 'cz' searches the directories under the home directory
     (except hidden ones, node_modules, target, __pycache__ and venv), and the
     closest matches to the home directory are listed to select one of them.
-    If there are still no results, the search is fuzzy: case is ignored, and
-    the letters of the last substring must appear in order in the directory
-    name (e.g. 'cntz' matches 'Contemporary-Z'). The shortest names are listed
-    first.
+    If there are still no results, the search is fuzzy: case and accents are
+    ignored, and the letters of the last substring must appear in order in
+    the directory name (e.g. 'cntz' matches 'Contemporary-Z'). The shortest
+    names are listed first.
 
 OPTIONS:
 Mandatory arguments to long options are mandatory for short options too.

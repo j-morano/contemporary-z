@@ -96,19 +96,40 @@ pub(crate) fn find_dirs(root: &str, patterns: &[String]) -> Vec<String> {
 }
 
 
-/// Whether, ignoring case, the basename of `path` contains the letters of the
-/// last pattern in the same order (e.g. "cntz" in "contemporary-z"), and
-/// `path` contains the other patterns.
+/// Whether, ignoring case and accents, the basename of `path` contains the
+/// letters of the last pattern in the same order (e.g. "cntz" in
+/// "contemporary-z"), and `path` contains the other patterns.
 fn fuzzy_matches(path: &str, patterns: &[String]) -> bool {
     let (last, others) = match patterns.split_last() {
         Some(split) => split,
         None => return false,
     };
-    let path = path.to_lowercase();
+    let path = simplify(path);
     let mut letters = basename(&path).chars();
     // Each letter of `last` is searched after the previous one
-    last.to_lowercase().chars().all(|c| letters.any(|letter| letter == c))
-        && others.iter().all(|p| path.contains(&p.to_lowercase()))
+    simplify(last).chars().all(|c| letters.any(|letter| letter == c))
+        && others.iter().all(|p| path.contains(&simplify(p)))
+}
+
+
+/// `text` in lowercase and without accents.
+fn simplify(text: &str) -> String {
+    text.to_lowercase().chars().map(without_accent).collect()
+}
+
+
+fn without_accent(c: char) -> char {
+    match c {
+        'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ý' | 'ÿ' => 'y',
+        'ñ' => 'n',
+        'ç' => 'c',
+        _ => c,
+    }
 }
 
 
@@ -178,6 +199,9 @@ mod tests {
             vec![format!("{}/Work/notes/conntemporary-zz", root)],
         );
         assert!(find_dirs(&root, &patterns(&["ztnc"])).is_empty());
+        fs::create_dir_all(format!("{}/Work/Filología", root)).unwrap();
+        assert_eq!(find_dirs(&root, &patterns(&["filologia"])), vec![format!("{}/Work/Filología", root)]);
+        assert_eq!(find_dirs(&root, &patterns(&["FILOLÓGÍA"])), vec![format!("{}/Work/Filología", root)]);
 
         fs::remove_dir_all(&root).unwrap();
     }
