@@ -19,8 +19,6 @@ pub(crate) enum Command {
     Remove(Vec<String>),
     /// `-f SUBSTRING...`
     Find(Vec<String>),
-    /// `--complete [SUBSTRING]...`
-    Complete(Vec<String>),
     /// `-u [SUBSTRING]`
     Up(Option<String>),
     /// `-s`
@@ -65,7 +63,6 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         },
         "-r" => Ok(Command::Remove(rest.to_vec())),
         "-f" => Ok(Command::Find(substrings(first, rest)?)),
-        "--complete" => Ok(Command::Complete(rest.to_vec())),
         "-s" => alone(Command::Scores),
         "-p" => Ok(Command::Projects(rest.to_vec())),
         "-c" => Ok(Command::InProject(substrings(first, rest)?)),
@@ -145,12 +142,6 @@ mod tests {
         for option in ["-t", "-e", "-b", "-f", "-c", "--path"] {
             assert!(parse_str(option).is_err(), "{} without substring", option);
         }
-    }
-
-    #[test]
-    fn complete_takes_any_number_of_substrings() {
-        assert_eq!(parse_str("--complete"), Ok(Command::Complete(vec![])));
-        assert_eq!(parse_str("--complete foo"), Ok(Command::Complete(vec!["foo".to_string()])));
     }
 
     #[test]

@@ -256,12 +256,11 @@ fn ignored_directories_are_not_recorded() {
 
 
 #[test]
-fn complete_and_path_do_not_change_the_database() {
+fn path_does_not_change_the_database() {
     let home = Home::new("readonly", "");
     let alpha = home.dir("alpha");
     home.run(&[&alpha], "");
     let before = home.database();
-    assert_eq!(home.run(&["--complete", "alp"], "").stdout.trim(), alpha);
     assert_eq!(home.run(&["--path", "alp"], "").stdout.trim(), alpha);
     assert_eq!(home.database(), before);
 }
@@ -315,33 +314,6 @@ fn the_shell_functions_change_the_directory() {
             Some(output) => assert_eq!(
                 output.lines().filter(|line| line.starts_with('/')).collect::<Vec<_>>(),
                 vec![alpha.as_str(), alpha.as_str()],
-                "{}: {}", shell, output,
-            ),
-            None => eprintln!("skipped: {} is not installed", shell),
-        }
-    }
-}
-
-
-#[test]
-fn the_shell_completions_list_the_matches() {
-    let home = Home::new("shell_complete", "");
-    let alpha = home.dir("alpha one");
-    let alpine = home.dir("alpine");
-    home.run(&[&alpine], "");
-    home.run(&[&alpha], "");
-    home.run(&[&alpha], "");
-    let bash = format!(
-        "{}COMP_WORDS=(z alp); COMP_CWORD=1; _z_complete; printf '%s\\n' \"${{COMPREPLY[@]}}\"",
-        source(&["z.sh"]),
-    );
-    let fish = format!("{}complete -C'z alp'", source(&["z.fish", "z-completions.fish"]));
-    for (shell, script) in [("bash", bash), ("fish", fish)] {
-        match home.shell(shell, &script) {
-            // Best first
-            Some(output) => assert_eq!(
-                output.lines().collect::<Vec<_>>(),
-                vec![alpha.as_str(), alpine.as_str()],
                 "{}: {}", shell, output,
             ),
             None => eprintln!("skipped: {} is not installed", shell),

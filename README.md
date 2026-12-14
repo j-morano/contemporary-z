@@ -17,7 +17,7 @@
 * **Frecency**: `z proj` goes to the most frequently and recently used directory whose path contains `proj` (`z proj src` narrows it down). Lowercase substrings ignore case.
 * **Finds directories you have never visited**: if nothing matches, it searches your home directory, and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
 * **Projects**: `z -p` lists your git repositories, the most used first; `z -c foo` searches only inside the current one; `z -u` goes up to its root (and `z -u foo` to the closest parent whose name contains `foo`).
-* **Handy shortcuts**: `z -` goes back, tab completion, and `cz --path foo` prints the best match for use in other commands.
+* **Handy shortcuts**: `z -` goes back, and `cz --path foo` prints the best match for use in other commands.
 * **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
 
 ## Installation
@@ -28,7 +28,7 @@ Linux, with [fish](https://github.com/fish-shell/fish-shell) or [Bash](https://w
 
 ### Install/update using installation script (recommended)
 
-The installation script downloads the latest `cz` to `~/.local/bin` and sets up the `z` function and its tab completion for your shell (fish or bash, from `$SHELL`). Run it again to update.
+The installation script downloads the latest `cz` to `~/.local/bin` and sets up the `z` function for your shell (fish or bash, from `$SHELL`). Run it again to update.
 
 ```shell
 python3 -c "$(curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/j-morano/contemporary-z/main/install)"
@@ -57,10 +57,6 @@ mv cz $HOME/.local/bin/
 wget https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.fish
 mkdir -p $HOME/.config/fish/functions
 mv z.fish $HOME/.config/fish/functions
-# Optional: tab completion
-wget https://raw.githubusercontent.com/j-morano/contemporary-z/main/z-completions.fish
-mkdir -p $HOME/.config/fish/completions
-mv z-completions.fish $HOME/.config/fish/completions/z.fish
 ```
 
 #### Bash
@@ -83,8 +79,8 @@ mv cz $HOME/.local/bin/
 
 Then update the shell function too, since it may have changed:
 
-* Fish: download `z.fish` (and `z-completions.fish`) again and move them as above.
-* Bash: replace the `z` function (and its tab completion) in your `.bashrc` with the contents of [`z.sh`](https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh).
+* Fish: download `z.fish` again and move it as above. If you installed version 0.11.x, also remove `$HOME/.config/fish/completions/z.fish`.
+* Bash: replace the `z` function in your `.bashrc` with the contents of [`z.sh`](https://raw.githubusercontent.com/j-morano/contemporary-z/main/z.sh).
 
 ### Install manually from source
 
@@ -115,17 +111,16 @@ From the repository folder (`contemporary-z`):
 
 ##### Fish
 
-Add the function to fish functions, and the tab completion to fish completions.
+Add the function to fish functions.
 
 ```shell
-mkdir -p $HOME/.config/fish/functions $HOME/.config/fish/completions
+mkdir -p $HOME/.config/fish/functions
 cp z.fish $HOME/.config/fish/functions
-cp z-completions.fish $HOME/.config/fish/completions/z.fish
 ```
 
 ##### Bash
 
-Add the code from `z.sh` (the function and its tab completion) to `.bashrc`:
+Add the function in `z.sh` to `.bashrc`:
 
 ```shell
 cat z.sh >> $HOME/.bashrc
@@ -133,7 +128,7 @@ cat z.sh >> $HOME/.bashrc
 
 ## How to use
 
-`cz` is the program, and `z` is the shell function that runs it and changes to the directory that it chooses (a program cannot change the directory of your shell by itself). To use another name than `z`, rename the function in `z.sh` or `z.fish` (and in `z-completions.fish`).
+`cz` is the program, and `z` is the shell function that runs it and changes to the directory that it chooses (a program cannot change the directory of your shell by itself). To use another name than `z`, rename the function in `z.sh` or `z.fish`.
 
 
 ### Usage
@@ -200,8 +195,6 @@ Other:
   -n OPTION...            include the directories on network mounts; it goes
                             first, e.g. 'z -n -p' or 'z -n foo'
   --path SUBSTRING...     print the best match instead of going to it
-  --complete [SUBSTRING...]
-                          print the matches, one per line (tab completion)
   -h, --help              show this help
   -v, --version           show the version
 

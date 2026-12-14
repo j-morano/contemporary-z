@@ -59,8 +59,6 @@ Other:
   -n OPTION...            include the directories on network mounts; it goes
                             first, e.g. 'z -n -p' or 'z -n foo'
   --path SUBSTRING...     print the best match instead of going to it
-  --complete [SUBSTRING...]
-                          print the matches, one per line (tab completion)
   -h, --help              show this help
   -v, --version           show the version
 

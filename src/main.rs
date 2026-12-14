@@ -94,11 +94,6 @@ fn main() {
             app.print_path(&patterns);
             return;
         }
-        Command::Complete(patterns) => {
-            // Called on every Tab: the database does not change
-            app.complete(&patterns);
-            return;
-        }
         Command::Cd { patterns, mode } => app.do_cd(&patterns, mode),
         // No arguments: list stored dirs to select one interactively
         Command::Select => app.interactive_cd(),

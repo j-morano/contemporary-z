@@ -159,15 +159,6 @@ impl App {
     }
 
 
-    /// `--complete`: the matching directories (best score first), one per
-    /// line, for the tab completion of the shell.
-    pub(crate) fn complete(&self, patterns: &[String]) {
-        for dir in self.existing(patterns) {
-            println!("{}", dir.name);
-        }
-    }
-
-
     /// `--path`: print the best match, for other commands (e.g.
     /// `cp file (cz --path data)`).
     pub(crate) fn print_path(&self, patterns: &[String]) {

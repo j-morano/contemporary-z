@@ -9,10 +9,3 @@ z() {
         cd -- "$zout"
     fi
 }
-
-# Tab completion for z: the visited directories that match
-_z_complete() {
-    local IFS=$'\n'
-    COMPREPLY=($(cz --complete "${COMP_WORDS[COMP_CWORD]}"))
-}
-complete -o filenames -F _z_complete z

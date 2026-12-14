@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Install or update contemporary-z (cz): download the latest release to
-~/.local/bin and set up the `z` function and its tab completion for fish or
-bash. Running it again updates everything.
+~/.local/bin and set up the `z` function for fish or bash. Running it again updates everything.
 
 Usage: python3 install [fish|bash]   (by default, the shell in $SHELL)
 """
@@ -63,14 +62,17 @@ def install_binary():
 
 
 def setup_fish():
-    files = [
-        ('z.fish', '~/.config/fish/functions/z.fish'),
-        ('z-completions.fish', '~/.config/fish/completions/z.fish'),
-    ]
-    for name, path in files:
-        path = os.path.expanduser(path)
-        print(f'Writing {path}.')
-        write(path, download(f'{RAW_FILES}/{name}').decode())
+    path = os.path.expanduser('~/.config/fish/functions/z.fish')
+    print(f'Writing {path}.')
+    write(path, download(f'{RAW_FILES}/z.fish').decode())
+    # The tab completion of versions 0.11.x, which used an option that no
+    # longer exists
+    old_completion = os.path.expanduser('~/.config/fish/completions/z.fish')
+    if os.path.exists(old_completion):
+        with open(old_completion) as fp:
+            if 'cz --complete' in fp.read():
+                print(f'Removing {old_completion}.')
+                os.remove(old_completion)
 
 
 def read_bashrc():
