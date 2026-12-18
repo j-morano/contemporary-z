@@ -37,8 +37,11 @@ pub(crate) struct Config {
     pub(crate) substring: Mode,
     /// Limit of the sum of all the visit counters (see `Database::age`).
     pub(crate) max_age: usize,
-    /// Directories (absolute paths, see `paths`) that the search of the home
-    /// directory skips.
+    /// Directories (absolute paths, see `paths`) searched besides the home
+    /// directory when the database has no matches.
+    pub(crate) search: Vec<String>,
+    /// Directories (absolute paths, see `paths`) that the search of the disk
+    /// skips.
     pub(crate) skip: Vec<String>,
     /// Directories (absolute paths, see `paths`) that are never added to the
     /// database, with their subdirectories.
@@ -72,6 +75,7 @@ impl Default for Config {
             database_path: expand_home("$HOME/.local/share/contemporary-z/directories.dir"),
             substring: Mode::Score,
             max_age: 10000,
+            search: Vec::new(),
             skip: Vec::new(),
             ignore: Vec::new(),
         }
@@ -107,6 +111,7 @@ impl Config {
                 self.max_age = n;
             }
             "database_path" => self.database_path = expand_home(value),
+            "search" => self.search = paths(value),
             "skip" => self.skip = paths(value),
             "ignore" => self.ignore = paths(value),
             "substring" => {
@@ -220,11 +225,12 @@ mod tests {
     }
 
     #[test]
-    fn config_makes_skip_and_ignore_paths_absolute() {
-        let c = Config::parse("skip = SW  Downloads/old/ /mnt/\nignore = /tmp");
+    fn config_makes_search_skip_and_ignore_paths_absolute() {
+        let c = Config::parse("skip = SW  Downloads/old/ /mnt/\nignore = /tmp\nsearch = /mnt/data/");
         let home = get_home_dir();
         assert_eq!(c.skip, vec![format!("{}/SW", home), format!("{}/Downloads/old", home), "/mnt".to_string()]);
         assert_eq!(c.ignore, vec!["/tmp".to_string()]);
+        assert_eq!(c.search, vec!["/mnt/data".to_string()]);
     }
 
     #[test]

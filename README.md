@@ -15,7 +15,7 @@
 **Contemporary-z** (`cz`) is a modern version of [z - jump around](https://github.com/rupa/z): it remembers the directories you visit and takes you back to them with a few letters.
 
 * **Frecency**: `z proj` goes to the most frequently and recently used directory whose path contains `proj` (`z proj src` narrows it down). Lowercase substrings ignore case.
-* **Finds directories you have never visited**: if nothing matches, it searches your home directory, and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
+* **Finds directories you have never visited**: if nothing matches, it searches your home directory (and others you choose), and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
 * **Projects**: `z -p` lists your git repositories, the most used first; `z -c foo` searches only inside the current one; `z -u` goes up to its root (and `z -u foo` to the closest parent whose name contains `foo`).
 * **Handy shortcuts**: `z -` goes back, `z -y` copies the current directory to the clipboard, and `cz --path foo` prints the best match for use in other commands.
 * **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
@@ -157,8 +157,9 @@ How 'z SUBSTRING...' chooses:
      uppercase letters ignore case. With several matches, the 'substring'
      option decides (see Configuration). The current directory is only
      chosen if it is the only match.
-  2. If none, the directories under ~ (except hidden ones, node_modules,
-     target, __pycache__, venv and the 'skip' option), closest to ~ first.
+  2. If none, the directories under ~ and up to 3 levels under the 'search'
+     option (except hidden ones, node_modules, target, __pycache__, venv and
+     the 'skip' option), closest to them first.
   3. If none, fuzzy matches in both: case and accents are ignored, and the
      letters of the last substring must appear in order in the directory
      name ('cntz' matches 'Contemporary-Z').
@@ -216,8 +217,10 @@ Configuration ('option = value' lines in ~/.config/contemporary-z/cz.conf):
   max_age         limit of the sum of all the visits: when exceeded, they are
                     scaled down to 90% of it, and the directories that fall
                     below 1 visit are forgotten (higher keeps more history)
-  skip            directories (separated by spaces) not searched under ~;
-                    relative paths are relative to ~ (e.g. 'Downloads/old')
+  search          other directories (separated by spaces) searched up to 3
+                    levels deep, like ~ (e.g. '/mnt/data'; not inside ~)
+  skip            directories (separated by spaces) not searched; relative
+                    paths are relative to ~ (e.g. 'Downloads/old')
   ignore          directories (separated by spaces) never added to the
                     database, nor their subdirectories (e.g. '/tmp')
 
@@ -231,6 +234,7 @@ compact_paths = true
 database_path = $HOME/.local/share/contemporary-z/directories.dir
 substring = score
 max_age = 10000
+# search = /mnt/data
 # skip = Downloads/old Music
 # ignore = /tmp
 --------------------------------------------------------------------------

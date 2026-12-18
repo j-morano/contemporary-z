@@ -1,14 +1,19 @@
-//! The search of the home directory when the database has no matches.
+//! The search of the disk (the home directory and the 'search' option) when
+//! the database has no matches.
 
 use std::fs;
 use std::thread;
 
-use crate::utils::contains;
+use crate::utils::{contains, is_inside};
 
 
 /// Directories that are never searched: they are full of directories that
 /// nobody jumps to.
 const SKIPPED: [&str; 4] = ["node_modules", "target", "__pycache__", "venv"];
+
+
+/// How many levels deep the `shallow` roots of `find_dirs` are searched.
+pub(crate) const SHALLOW_DEPTH: usize = 3;
 
 
 /// What `find_dirs` found.
@@ -18,16 +23,23 @@ pub(crate) enum Found {
 }
 
 
-/// Directories under `root` (neither hidden, in `SKIPPED`, in `skip` nor
+/// Directories under the `roots`, and up to `SHALLOW_DEPTH` levels under the
+/// `shallow` roots (e.g. large disks), (neither hidden, in `SKIPPED`, in `skip` nor
 /// reached through symlinks) whose path contains all the `patterns` (with
 /// smart case, see `contains`). The search goes level by level and stops at
 /// the first level with matches, which are returned shortest path first. If
 /// there are no such directories, the directories that match fuzzily (see
 /// `fuzzy_matches`) are returned, shortest basename first.
-pub(crate) fn find_dirs(root: &str, patterns: &[String], skip: &[String]) -> Found {
+pub(crate) fn find_dirs(
+    roots: &[String],
+    shallow: &[String],
+    patterns: &[String],
+    skip: &[String],
+) -> Found {
     let mut fuzzy = Vec::new();
     let threads = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-    let mut level = vec![root.to_string()];
+    let mut level = [roots, shallow].concat();
+    let mut depth = 0;
     while !level.is_empty() {
         // Each thread reads the subdirectories of a part of the level
         let part_size = level.len().div_ceil(threads);
@@ -49,6 +61,10 @@ pub(crate) fn find_dirs(root: &str, patterns: &[String], skip: &[String]) -> Fou
         }
         fuzzy.extend(next.iter().filter(|dir| fuzzy_matches(dir, patterns)).cloned());
         level = next;
+        depth += 1;
+        if depth == SHALLOW_DEPTH {
+            level.retain(|dir| !shallow.iter().any(|root| is_inside(dir, root)));
+        }
     }
     fuzzy.sort_by_key(|dir| (basename(dir).len(), dir.len(), dir.clone()));
     Found::Fuzzy(fuzzy)
@@ -146,7 +162,7 @@ mod tests {
         let skip = vec![path("Old")];
         let find = |patterns: &[&str]| {
             let patterns: Vec<String> = patterns.iter().map(|p| p.to_string()).collect();
-            match find_dirs(&root, &patterns, &skip) {
+            match find_dirs(std::slice::from_ref(&root), &[], &patterns, &skip) {
                 Found::Exact(dirs) => ("exact", dirs),
                 Found::Fuzzy(dirs) => ("fuzzy", dirs),
             }
@@ -171,6 +187,18 @@ mod tests {
         assert_eq!(find(&["notes", "cntz"]), ("fuzzy", vec![path("Work/notes/conntemporary-zz")]));
         assert_eq!(find(&["ztnc"]), ("fuzzy", vec![]));
         assert_eq!(find(&["filologia"]), ("fuzzy", vec![path("Work/Filología")]));
+        // Several roots: closest to any of them first
+        let found = |roots: &[String], shallow: &[String], pattern: &str| match find_dirs(roots, shallow, &[pattern.to_string()], &skip) {
+            Found::Exact(dirs) => dirs,
+            Found::Fuzzy(_) => vec![],
+        };
+        assert_eq!(found(&[path("b")], &[path("d")], "e"), [path("d/e")]);
+        assert_eq!(found(&[path("b")], &[path("d")], "foo"), [path("b/foobar")]);
+        // Shallow roots are only searched SHALLOW_DEPTH (3) levels deep
+        fs::create_dir_all(path("Work/l1/l2/l3/l4")).unwrap();
+        assert_eq!(found(&[], &[path("Work")], "l3"), [path("Work/l1/l2/l3")]);
+        assert_eq!(found(&[], &[path("Work")], "l4"), Vec::<String>::new());
+        assert_eq!(found(&[path("Work")], &[], "l4"), [path("Work/l1/l2/l3/l4")]);
         assert_eq!(find(&["FILOLÓGÍA"]), ("fuzzy", vec![path("Work/Filología")]));
 
         fs::remove_dir_all(&root).unwrap();

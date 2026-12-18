@@ -135,16 +135,35 @@ impl App {
     }
 
 
+    /// Where the disk search starts: `project`, or the home directory and,
+    /// only a few levels deep, the `search` option (except the directories
+    /// that are inside or contain ~, or are left out).
+    fn search_roots(&self, project: Option<&str>) -> (Vec<String>, Vec<String>) {
+        if let Some(project) = project {
+            return (vec![project.to_string()], Vec::new());
+        }
+        let home = get_home_dir().trim_end_matches('/').to_string();
+        let shallow = self
+            .config
+            .search
+            .iter()
+            .filter(|dir| !is_inside(dir, &home) && !is_inside(&home, dir) && !self.left_out(dir))
+            .cloned()
+            .collect();
+        (vec![home], shallow)
+    }
+
+
     /// For when no directory in the database matches: the directories under
-    /// the home directory (or `project`) that match or, if there are none,
+    /// the home directory and the `search` option (or `project`) that match
+    /// or, if there are none,
     /// the ones that match fuzzily, the ones in the database (best score
     /// first) before the rest.
     fn guesses(&self, patterns: &[String], project: Option<&str>) -> Vec<Directory> {
-        let home = get_home_dir();
-        let root = project.unwrap_or(home.trim_end_matches('/'));
         let mut skip = self.config.skip.clone();
         skip.extend(self.left_out.iter().cloned());
-        match find_dirs(root, patterns, &skip) {
+        let (roots, shallow) = self.search_roots(project);
+        match find_dirs(&roots, &shallow, patterns, &skip) {
             Found::Exact(found) => found.into_iter().map(Directory::unvisited).collect(),
             Found::Fuzzy(found) => {
                 let mut dirs = self.visited(&[], project);

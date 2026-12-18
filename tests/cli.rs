@@ -253,6 +253,21 @@ fn removed_directories_are_forgotten() {
 
 
 #[test]
+fn the_search_option_adds_directories_to_search() {
+    let disk = Home::new("search_disk", "");
+    let home = Home::new("search", &format!("search = {}\n", disk.path.display()));
+    let photos = disk.dir("photos");
+    home.dir("deep/er/photos");
+    disk.dir("music/rock");
+    // Closest to any of the roots first
+    let run = home.run(&["photos"], "\n");
+    assert_eq!(run.cd, photos);
+    assert!(!run.stdout.contains("deep"), "{}", run.stdout);
+    assert_eq!(home.run(&["rock"], "\n").cd, disk.dir("music/rock"));
+}
+
+
+#[test]
 fn ignored_directories_are_not_recorded() {
     let home = Home::new("ignore", "ignore = scratch\n");
     let scratch = home.dir("scratch/x");
