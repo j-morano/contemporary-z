@@ -268,6 +268,42 @@ fn the_search_option_adds_directories_to_search() {
 
 
 #[test]
+fn aliases() {
+    let home = Home::new("aliases", "");
+    let site = home.dir("work/site");
+    let other = home.dir("work/web-old");
+    home.run(&[&other], "");
+    let run = home.run_in(&site, &["-a", "web"], "");
+    assert_eq!((run.code, run.stdout.trim()), (0, "Alias 'web': ~/work/site"));
+    // Before the substring matches
+    assert_eq!(home.run(&["web"], "").cd, site);
+    assert_eq!(home.run(&["--path", "web"], "").stdout.trim(), site);
+    // Only a whole single word is an alias
+    assert_eq!(home.run(&["web", "old"], "").cd, other);
+    // A name moves if reused
+    let run = home.run(&["-a", "web", &other], "");
+    assert!(run.stdout.contains("(before: ~/work/site)"), "{}", run.stdout);
+    assert_eq!(home.run(&["-a"], "").stdout.trim(), "web  ~/work/web-old");
+    // Kept in the database file
+    assert!(home.database().contains("web-old\n2\n"), "{}", home.database());
+    assert!(home.database().contains("\nweb\n---"), "{}", home.database());
+
+    assert_eq!(home.run(&["--unalias", "web"], "").code, 0);
+    assert_eq!(home.run(&["-a"], "").stdout.trim(), "No aliases (add one with 'z -a NAME')");
+    assert_eq!(home.run(&["--unalias", "web"], "").code, 1);
+
+    // Errors
+    assert_eq!(home.run(&["-a", "a/b"], "").code, 2);
+    assert_eq!(home.run(&["-a", "x", "nowhere"], "").code, 1);
+    home.run(&["-a", "gone", &site], "");
+    fs::remove_dir(&site).unwrap();
+    let run = home.run(&["gone"], "");
+    assert_eq!((run.code, run.cd.as_str()), (1, ""));
+    assert!(run.stderr.contains("alias 'gone' does not exist"), "{}", run.stderr);
+}
+
+
+#[test]
 fn ignored_directories_are_not_recorded() {
     let home = Home::new("ignore", "ignore = scratch\n");
     let scratch = home.dir("scratch/x");

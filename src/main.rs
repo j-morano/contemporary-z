@@ -99,6 +99,9 @@ fn main() {
             app.copy_path(&patterns);
             return;
         }
+        Command::Alias { name, dir } => app.add_alias(&name, dir.as_deref()),
+        Command::Aliases => app.list_aliases(),
+        Command::Unalias(name) => app.remove_alias(&name),
         Command::Cd { patterns, mode } => app.do_cd(&patterns, mode),
         // No arguments: list stored dirs to select one interactively
         Command::Select => app.interactive_cd(),

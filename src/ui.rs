@@ -172,6 +172,19 @@ impl Ui {
 
 
     /// Print `dirs` with their scores and visits.
+    pub(crate) fn list_aliases(&self, aliases: &[(String, String)]) {
+        if aliases.is_empty() {
+            self.show_message("No aliases (add one with 'z -a NAME')");
+            return;
+        }
+        let width = aliases.iter().map(|(alias, _)| alias.chars().count()).max().unwrap_or(0);
+        for (alias, dir) in aliases {
+            let alias = format!("{:width$}", alias);
+            println!("{}  {}", self.bold(&alias), self.colored(BLUE, &self.display_path(dir)));
+        }
+    }
+
+
     pub(crate) fn list_scores(&self, dirs: &[Directory]) {
         if dirs.is_empty() {
             self.show_message("No matching directories");

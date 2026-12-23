@@ -17,6 +17,7 @@
 * **Frecency**: `z proj` goes to the most frequently and recently used directory whose path contains `proj` (`z proj src` narrows it down). Lowercase substrings ignore case.
 * **Finds directories you have never visited**: if nothing matches, it searches your home directory (and others you choose), and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
 * **Projects**: `z -p` lists your git repositories, the most used first; `z -c foo` searches only inside the current one; `z -u` goes up to its root (and `z -u foo` to the closest parent whose name contains `foo`).
+* **Aliases**: `z -a web` names the current directory, and then `z web` always goes there.
 * **Handy shortcuts**: `z -` goes back, `z -y` copies the current directory to the clipboard, and `cz --path foo` prints the best match for use in other commands.
 * **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
 
@@ -149,9 +150,11 @@ Examples:
   z -                     go back to the previous directory
   z -p                    choose a project (git repository)
   z -u                    go up to the root of the current git repository
+  z -a web                name the current directory: 'z web' goes there
   cp a.txt $(cz --path data)    use the best match in another command
 
 How 'z SUBSTRING...' chooses:
+  An alias (see -a) goes straight to its directory. Otherwise:
   1. The visited directories whose path contains all the substrings, best
      score (frequency and recency of the visits) first. Substrings without
      uppercase letters ignore case. With several matches, the 'substring'
@@ -185,6 +188,12 @@ Projects (git repositories):
                             directories, the most used first
   -c SUBSTRING...         like 'z SUBSTRING...', inside the current project
 
+Aliases:
+  -a NAME [DIRECTORY]     name the current directory (or DIRECTORY), so that
+                            'z NAME' goes there; a name moves if reused
+  -a                      list the aliases
+  --unalias NAME          remove an alias (the directory stays)
+
 Database:
   -l [NUMBER]             list the best directories (max_results by default)
   -s                      show the directories with their scores and visits
@@ -216,7 +225,8 @@ Configuration ('option = value' lines in ~/.config/contemporary-z/cz.conf):
                     'none'      choose from a list
   max_age         limit of the sum of all the visits: when exceeded, they are
                     scaled down to 90% of it, and the directories that fall
-                    below 1 visit are forgotten (higher keeps more history)
+                    below 1 visit are forgotten, except the ones with an
+                    alias (higher keeps more history)
   search          other directories (separated by spaces) searched up to 3
                     levels deep, like ~ (e.g. '/mnt/data'; not inside ~)
   skip            directories (separated by spaces) not searched; relative

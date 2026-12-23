@@ -66,14 +66,33 @@ impl App {
     }
 
 
-    /// `patterns[0]` is tried as a directory, and otherwise all the patterns
-    /// are used as substrings. `forced` overrides the configured
-    /// substring mode.
+    /// The directory of the alias `patterns` (a single word), if it is one.
+    /// An alias whose directory does not exist anymore is an error.
+    fn alias_dir(&self, patterns: &[String]) -> Option<String> {
+        let name = match patterns {
+            [name] => name,
+            _ => return None,
+        };
+        let dir = self.db.aliased(name)?;
+        if !Path::new(&dir).is_dir() {
+            fail(&format!("the directory of alias '{}' does not exist: {}", name, dir));
+        }
+        Some(dir)
+    }
+
+
+    /// An alias goes to its directory; otherwise, `patterns[0]` is tried as
+    /// a directory, and otherwise all the patterns are used as substrings.
+    /// `forced` overrides the configured substring mode.
     pub(crate) fn do_cd(&mut self, patterns: &[String], forced: Option<Mode>) {
         let first = match patterns.first() {
             Some(first) => first.as_str(),
             None => fail("no directory or substring provided"),
         };
+        if let Some(dir) = self.alias_dir(patterns) {
+            self.direct_cd(dir);
+            return;
+        }
 
         // If it is a dir AND exists in the FS, cd to it (adding it to the table)
         if let Some(dir) = canonical_dir(first) {
@@ -179,13 +198,22 @@ impl App {
     }
 
 
+    /// The directory of the alias `patterns` or, otherwise, the best match.
+    fn best_match(&self, patterns: &[String]) -> String {
+        if let Some(dir) = self.alias_dir(patterns) {
+            return dir;
+        }
+        match self.existing(patterns).into_iter().next() {
+            Some(dir) => dir.name,
+            None => fail("no matching directory"),
+        }
+    }
+
+
     /// `--path`: print the best match, for other commands (e.g.
     /// `cp file (cz --path data)`).
     pub(crate) fn print_path(&self, patterns: &[String]) {
-        match self.existing(patterns).first() {
-            Some(dir) => println!("{}", dir.name),
-            None => fail("no matching directory"),
-        }
+        println!("{}", self.best_match(patterns));
     }
 
 
@@ -198,13 +226,44 @@ impl App {
                 None => fail("cannot access the current directory"),
             }
         } else {
-            match self.existing(patterns).into_iter().next() {
-                Some(dir) => dir.name,
-                None => fail("no matching directory"),
-            }
+            self.best_match(patterns)
         };
         copy_to_clipboard(&dir);
         self.ui.show_message(&format!("Copied {}", self.ui.display_path(&dir)));
+    }
+
+
+    /// `-a NAME [DIRECTORY]`: give the alias `name` to `dir` (by default, the
+    /// current directory).
+    pub(crate) fn add_alias(&mut self, name: &str, dir: Option<&str>) {
+        let dir = match canonical_dir(dir.unwrap_or(".")) {
+            Some(dir) => dir,
+            None => fail(&format!("not a directory: {}", dir.unwrap_or("."))),
+        };
+        if self.config.ignore.iter().any(|ignored| is_inside(&dir, ignored)) {
+            fail(&format!("{} is ignored (see the 'ignore' option)", dir));
+        }
+        let previous = self.db.set_alias(name, &dir);
+        let mut message = format!("Alias '{}': {}", name, self.ui.display_path(&dir));
+        if let Some(previous) = previous.filter(|previous| *previous != dir) {
+            message.push_str(&format!(" (before: {})", self.ui.display_path(&previous)));
+        }
+        self.ui.show_message(&message);
+    }
+
+
+    /// `-a`
+    pub(crate) fn list_aliases(&self) {
+        self.ui.list_aliases(&self.db.aliases());
+    }
+
+
+    /// `--unalias NAME`
+    pub(crate) fn remove_alias(&mut self, name: &str) {
+        match self.db.remove_alias(name) {
+            Some(_) => self.ui.show_message(&format!("Removed alias '{}'", name)),
+            None => fail(&format!("no alias '{}'", name)),
+        }
     }
 
 

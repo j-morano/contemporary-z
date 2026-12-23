@@ -31,6 +31,12 @@ pub(crate) enum Command {
     PrintPath(Vec<String>),
     /// `-y [SUBSTRING]...`
     Copy(Vec<String>),
+    /// `-a NAME [DIRECTORY]`
+    Alias { name: String, dir: Option<String> },
+    /// `-a`
+    Aliases,
+    /// `--unalias NAME`
+    Unalias(String),
     /// A dir or substrings; `mode` overrides the configured one.
     Cd { patterns: Vec<String>, mode: Option<Mode> },
 }
@@ -70,6 +76,16 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         "-c" => Ok(Command::InProject(substrings(first, rest)?)),
         "--path" => Ok(Command::PrintPath(substrings(first, rest)?)),
         "-y" => Ok(Command::Copy(rest.to_vec())),
+        "-a" => match rest {
+            [] => Ok(Command::Aliases),
+            [name] => Ok(Command::Alias { name: alias(name)?, dir: None }),
+            [name, dir] => Ok(Command::Alias { name: alias(name)?, dir: Some(dir.clone()) }),
+            _ => Err("'-a' takes a name and at most one directory".to_string()),
+        },
+        "--unalias" => match rest {
+            [name] => Ok(Command::Unalias(name.clone())),
+            _ => Err("'--unalias' takes one name".to_string()),
+        },
         "-u" => match rest {
             [] => Ok(Command::Up(None)),
             [pattern] => Ok(Command::Up(Some(pattern.clone()))),
@@ -95,6 +111,21 @@ fn no_arguments(option: &str, rest: &[String], command: Command) -> Result<Comma
     match rest.first() {
         None => Ok(command),
         Some(extra) => Err(format!("unexpected argument '{}' after '{}'", extra, option)),
+    }
+}
+
+
+/// A valid alias: something that 'z NAME' cannot take as a path or an option.
+fn alias(name: &str) -> Result<String, String> {
+    let valid = !name.is_empty()
+        && !name.starts_with('-')
+        && !name.contains('/')
+        && !name.chars().any(char::is_whitespace)
+        && !["=", ".", "..", "~"].contains(&name);
+    if valid {
+        Ok(name.to_string())
+    } else {
+        Err(format!("invalid alias '{}' (no '/', spaces or leading '-')", name))
     }
 }
 
@@ -182,6 +213,24 @@ mod tests {
     fn remove_accepts_no_substrings() {
         assert_eq!(parse_str("-r"), Ok(Command::Remove(vec![])));
         assert_eq!(parse_str("-r foo"), Ok(Command::Remove(vec!["foo".into()])));
+    }
+
+    #[test]
+    fn aliases_take_a_valid_name() {
+        let alias = |name: &str, dir: Option<&str>| {
+            Ok(Command::Alias { name: name.to_string(), dir: dir.map(String::from) })
+        };
+        assert_eq!(parse_str("-a"), Ok(Command::Aliases));
+        assert_eq!(parse_str("-a web"), alias("web", None));
+        assert_eq!(parse_str("-a web ~/site"), alias("web", Some("~/site")));
+        assert!(parse_str("-a web a b").is_err());
+        for name in ["-x", "a/b", ".", "..", "=", "~"] {
+            assert!(parse(&["-a".to_string(), name.to_string()]).is_err(), "{}", name);
+        }
+        assert!(parse(&["-a".to_string(), "a b".to_string()]).is_err());
+        assert_eq!(parse_str("--unalias web"), Ok(Command::Unalias("web".to_string())));
+        assert!(parse_str("--unalias").is_err());
+        assert!(parse_str("--unalias a b").is_err());
     }
 
     #[test]

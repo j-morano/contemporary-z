@@ -18,13 +18,15 @@ pub(crate) struct Directory {
     pub last_access: i64,
     /// Frecency, computed when the database is loaded.
     pub score: f64,
+    /// Name given with `-a`: `z NAME` goes to this directory.
+    pub alias: Option<String>,
 }
 
 
 impl Directory {
     /// A directory that is not in the database.
     pub(crate) fn unvisited(name: String) -> Directory {
-        Directory { name, counter: 0.0, last_access: 0, score: 0.0 }
+        Directory { name, counter: 0.0, last_access: 0, score: 0.0, alias: None }
     }
 }
 
@@ -43,6 +45,7 @@ fn frecency(counter: f64, last_access: i64, now: i64) -> f64 {
 /// name
 /// counter
 /// last_access
+/// alias (only if the directory has one)
 /// ---
 /// ```
 pub(crate) struct Database {
@@ -108,7 +111,11 @@ impl Database {
             // Aging produces long fractions: keep 4 decimals (whole counters
             // are written as integers)
             let counter = (dir.counter * 10_000.0).round() / 10_000.0;
-            text.push_str(&format!("{}\n{}\n{}\n---\n", dir.name, counter, dir.last_access));
+            text.push_str(&format!("{}\n{}\n{}\n", dir.name, counter, dir.last_access));
+            if let Some(alias) = &dir.alias {
+                text.push_str(&format!("{}\n", alias));
+            }
+            text.push_str("---\n");
         }
         text
     }
@@ -117,7 +124,7 @@ impl Database {
     /// Keep the database bounded (same idea as zoxide's aging): when the sum
     /// of all counters exceeds `max_age`, scale them all down so that the sum
     /// is 90% of `max_age`, and drop the directories whose counter falls below
-    /// 1.
+    /// 1 (except the ones with an alias).
     pub(crate) fn age(&mut self, max_age: f64) {
         let total: f64 = self.dirs.iter().map(|dir| dir.counter).sum();
         if total <= max_age {
@@ -127,7 +134,7 @@ impl Database {
         for dir in self.dirs.iter_mut() {
             dir.counter *= factor;
         }
-        self.dirs.retain(|dir| dir.counter >= 1.0);
+        self.dirs.retain(|dir| dir.counter >= 1.0 || dir.alias.is_some());
     }
 
 
@@ -150,12 +157,7 @@ impl Database {
         }
         let mut dir = match self.dirs.iter().position(|dir| dir.name == name) {
             Some(i) => self.dirs.remove(i),
-            None => Directory {
-                name: name.to_string(),
-                counter: 0.0,
-                last_access: now,
-                score: 0.0,
-            },
+            None => Directory { last_access: now, ..Directory::unvisited(name.to_string()) },
         };
         dir.counter += 1.0;
         dir.last_access = now;
@@ -167,6 +169,51 @@ impl Database {
 
     pub(crate) fn remove(&mut self, name: &str) {
         self.dirs.retain(|dir| dir.name != name);
+    }
+
+
+    /// Give the alias `alias` to the directory `name` (adding it if needed),
+    /// instead of its previous alias. Returns the directory that had `alias`
+    /// before, if any.
+    pub(crate) fn set_alias(&mut self, alias: &str, name: &str) -> Option<String> {
+        let previous = self.remove_alias(alias);
+        if !self.dirs.iter().any(|dir| dir.name == name) {
+            self.insert(name);
+        }
+        if let Some(dir) = self.dirs.iter_mut().find(|dir| dir.name == name) {
+            dir.alias = Some(alias.to_string());
+        }
+        previous
+    }
+
+
+    /// Remove `alias` (the directory stays). Returns the directory that had
+    /// it, if any.
+    pub(crate) fn remove_alias(&mut self, alias: &str) -> Option<String> {
+        let dir = self.dirs.iter_mut().find(|dir| dir.alias.as_deref() == Some(alias))?;
+        dir.alias = None;
+        Some(dir.name.clone())
+    }
+
+
+    /// The directory with the alias `alias`.
+    pub(crate) fn aliased(&self, alias: &str) -> Option<String> {
+        self.dirs
+            .iter()
+            .find(|dir| dir.alias.as_deref() == Some(alias))
+            .map(|dir| dir.name.clone())
+    }
+
+
+    /// The aliases and their directories, sorted by alias.
+    pub(crate) fn aliases(&self) -> Vec<(String, String)> {
+        let mut aliases: Vec<(String, String)> = self
+            .dirs
+            .iter()
+            .filter_map(|dir| Some((dir.alias.clone()?, dir.name.clone())))
+            .collect();
+        aliases.sort();
+        aliases
     }
 
 
@@ -196,8 +243,7 @@ impl Database {
 
 
 /// The directory described by the lines of one block of the database file,
-/// or `None` if the block is malformed. A fourth line (the alias, in versions
-/// before 0.8.0) is ignored.
+/// or `None` if the block is malformed.
 fn parse_block(lines: &[&str], now: i64) -> Option<Directory> {
     if lines.len() < 3 {
         return None;
@@ -209,6 +255,7 @@ fn parse_block(lines: &[&str], now: i64) -> Option<Directory> {
         counter,
         last_access,
         score: frecency(counter, last_access, now),
+        alias: lines.get(3).filter(|alias| !alias.is_empty()).map(|alias| alias.to_string()),
     })
 }
 
@@ -254,6 +301,7 @@ mod tests {
             counter,
             last_access,
             score: frecency(counter, last_access, NOW),
+            alias: None,
         }
     }
 
@@ -333,10 +381,39 @@ mod tests {
     }
 
     #[test]
-    fn ignores_aliases_written_by_older_versions() {
-        let parsed = Database::parse(&format!("/a\n2\n{}\nmy_alias\n---\n/b\n1\n{}\n---\n", NOW, NOW), NOW);
-        assert_eq!(names(&parsed.dirs), vec!["/a", "/b"]);
-        assert_eq!(parsed.serialize(), format!("/a\n2\n{}\n---\n/b\n1\n{}\n---\n", NOW, NOW));
+    fn aliases_are_a_fourth_line() {
+        // The same format as versions before 0.8.0, so their aliases are read
+        let text = format!("/a\n2\n{}\nmy_alias\n---\n/b\n1\n{}\n---\n", NOW, NOW);
+        let parsed = Database::parse(&text, NOW);
+        assert_eq!(parsed.aliased("my_alias"), Some("/a".to_string()));
+        assert_eq!(parsed.dirs[1].alias, None);
+        assert_eq!(parsed.serialize(), text);
+    }
+
+    #[test]
+    fn aliases_are_unique_and_one_per_directory() {
+        let mut d = db(vec![dir("/a", 1.0, NOW), dir("/b", 1.0, NOW)]);
+        assert_eq!(d.set_alias("x", "/a"), None);
+        // Moved to another directory
+        assert_eq!(d.set_alias("x", "/b"), Some("/a".to_string()));
+        assert_eq!(d.aliased("x"), Some("/b".to_string()));
+        // Replaced
+        d.set_alias("y", "/b");
+        assert_eq!(d.aliased("x"), None);
+        // Added with the directory
+        d.set_alias("z", "/new");
+        assert_eq!(d.aliases(), vec![("y".to_string(), "/b".to_string()), ("z".to_string(), "/new".to_string())]);
+        assert_eq!(d.remove_alias("y"), Some("/b".to_string()));
+        assert_eq!(d.remove_alias("y"), None);
+        assert_eq!(names(&d.dirs), vec!["/a", "/b", "/new"]);
+    }
+
+    #[test]
+    fn aging_keeps_aliased_directories() {
+        let mut d = db(vec![dir("/a", 100.0, NOW), dir("/b", 1.0, NOW), dir("/c", 1.0, NOW)]);
+        d.set_alias("c", "/c");
+        d.age(10.0);
+        assert_eq!(names(&d.dirs), vec!["/a", "/c"]);
     }
 
     #[test]
