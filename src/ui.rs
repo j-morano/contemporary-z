@@ -164,14 +164,17 @@ impl Ui {
         let max_results = if max_num == 0 { self.config.max_results } else { max_num };
         for (i, dir) in dirs.iter().take(max_results).enumerate() {
             let name = self.display_path(&dir.name);
+            let alias = match &dir.alias {
+                Some(alias) => format!("{} ", self.colored(GREEN, &format!("[{}]", alias))),
+                None => String::new(),
+            };
             // The number also goes at the end, close to where long paths end
             let number = (i + 1).to_string();
-            println!("{}) {} {}", self.bold(&number), self.colored(BLUE, &name), number);
+            println!("{}) {} {}{}", self.bold(&number), self.colored(BLUE, &name), alias, number);
         }
     }
 
 
-    /// Print `dirs` with their scores and visits.
     pub(crate) fn list_aliases(&self, aliases: &[(String, String)]) {
         if aliases.is_empty() {
             self.show_message("No aliases (add one with 'z -a NAME')");
@@ -185,6 +188,7 @@ impl Ui {
     }
 
 
+    /// Print `dirs` with their scores and visits.
     pub(crate) fn list_scores(&self, dirs: &[Directory]) {
         if dirs.is_empty() {
             self.show_message("No matching directories");

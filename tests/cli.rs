@@ -304,6 +304,31 @@ fn aliases() {
 
 
 #[test]
+fn go_to_aliases_by_fuzzy_name() {
+    let home = Home::new("fuzzy_aliases", "");
+    let web = home.dir("work/site");
+    let website = home.dir("work/site2");
+    let notes = home.dir("notes");
+    home.run(&["-a", "web", &web], "");
+    home.run(&["-a", "Website", &website], "");
+    home.run(&["-a", "notes", &notes], "");
+    // Only the names: "site" is in the paths, not in the names
+    let run = home.run(&["-g", "site"], "");
+    assert_eq!(run.cd, website);
+    // Several: shortest name first, with the names in the list
+    let run = home.run(&["-g", "wb"], "2\n");
+    assert!(run.stdout.contains("1) ~/work/site [web] 1"), "{}", run.stdout);
+    assert!(run.stdout.contains("2) ~/work/site2 [Website] 2"), "{}", run.stdout);
+    assert_eq!(run.cd, website);
+    // All of them
+    let run = home.run(&["-g"], "\n");
+    assert!(run.stdout.contains("[1/1]") && run.stdout.contains("[notes]"), "{}", run.stdout);
+    let run = home.run(&["-g", "xyz"], "");
+    assert_eq!((run.code, run.cd.as_str(), run.stdout.trim()), (0, "", "No matching aliases"));
+}
+
+
+#[test]
 fn ignored_directories_are_not_recorded() {
     let home = Home::new("ignore", "ignore = scratch\n");
     let scratch = home.dir("scratch/x");

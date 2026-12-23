@@ -37,6 +37,8 @@ pub(crate) enum Command {
     Aliases,
     /// `--unalias NAME`
     Unalias(String),
+    /// `-g [NAME]`
+    GoToAlias(Option<String>),
     /// A dir or substrings; `mode` overrides the configured one.
     Cd { patterns: Vec<String>, mode: Option<Mode> },
 }
@@ -81,6 +83,11 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
             [name] => Ok(Command::Alias { name: alias(name)?, dir: None }),
             [name, dir] => Ok(Command::Alias { name: alias(name)?, dir: Some(dir.clone()) }),
             _ => Err("'-a' takes a name and at most one directory".to_string()),
+        },
+        "-g" => match rest {
+            [] => Ok(Command::GoToAlias(None)),
+            [name] => Ok(Command::GoToAlias(Some(name.clone()))),
+            _ => Err("'-g' takes at most one name".to_string()),
         },
         "--unalias" => match rest {
             [name] => Ok(Command::Unalias(name.clone())),
@@ -229,6 +236,9 @@ mod tests {
         }
         assert!(parse(&["-a".to_string(), "a b".to_string()]).is_err());
         assert_eq!(parse_str("--unalias web"), Ok(Command::Unalias("web".to_string())));
+        assert_eq!(parse_str("-g"), Ok(Command::GoToAlias(None)));
+        assert_eq!(parse_str("-g wb"), Ok(Command::GoToAlias(Some("wb".to_string()))));
+        assert!(parse_str("-g a b").is_err());
         assert!(parse_str("--unalias").is_err());
         assert!(parse_str("--unalias a b").is_err());
     }

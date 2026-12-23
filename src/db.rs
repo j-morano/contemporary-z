@@ -205,6 +205,14 @@ impl Database {
     }
 
 
+    /// The directories with an alias, best score first.
+    pub(crate) fn aliased_dirs(&self) -> Vec<Directory> {
+        let mut dirs: Vec<Directory> = self.dirs.iter().filter(|dir| dir.alias.is_some()).cloned().collect();
+        dirs.sort_by(|a, b| b.score.total_cmp(&a.score));
+        dirs
+    }
+
+
     /// The aliases and their directories, sorted by alias.
     pub(crate) fn aliases(&self) -> Vec<(String, String)> {
         let mut aliases: Vec<(String, String)> = self

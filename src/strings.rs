@@ -55,6 +55,8 @@ Aliases:
   -a NAME [DIRECTORY]     name the current directory (or DIRECTORY), so that
                             'z NAME' goes there; a name moves if reused
   -a                      list the aliases
+  -g [NAME]               go to the alias whose name matches NAME fuzzily
+                            ('wb' matches 'web'), or choose among them
   --unalias NAME          remove an alias (the directory stays)
 
 Database:

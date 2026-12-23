@@ -17,7 +17,7 @@
 * **Frecency**: `z proj` goes to the most frequently and recently used directory whose path contains `proj` (`z proj src` narrows it down). Lowercase substrings ignore case.
 * **Finds directories you have never visited**: if nothing matches, it searches your home directory (and others you choose), and then fuzzily (`z cntz` finds `Contemporary-Z`, ignoring case and accents).
 * **Projects**: `z -p` lists your git repositories, the most used first; `z -c foo` searches only inside the current one; `z -u` goes up to its root (and `z -u foo` to the closest parent whose name contains `foo`).
-* **Aliases**: `z -a web` names the current directory, and then `z web` always goes there.
+* **Aliases**: `z -a web` names the current directory, and then `z web` always goes there (`z -g wb` matches only alias names, fuzzily).
 * **Handy shortcuts**: `z -` goes back, `z -y` copies the current directory to the clipboard, and `cz --path foo` prints the best match for use in other commands.
 * **Fast and simple**: a single static binary without dependencies, a plain-text database, and directories on network mounts left out (unless `-n`) so slow mounts never get in the way.
 
@@ -192,6 +192,8 @@ Aliases:
   -a NAME [DIRECTORY]     name the current directory (or DIRECTORY), so that
                             'z NAME' goes there; a name moves if reused
   -a                      list the aliases
+  -g [NAME]               go to the alias whose name matches NAME fuzzily
+                            ('wb' matches 'web'), or choose among them
   --unalias NAME          remove an alias (the directory stays)
 
 Database:

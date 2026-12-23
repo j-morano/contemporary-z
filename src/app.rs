@@ -258,6 +258,32 @@ impl App {
     }
 
 
+    /// `-g [NAME]`: the aliases whose name matches `name` fuzzily (see
+    /// `fuzzy_matches`), shortest name first, or all of them, best score
+    /// first. Several are listed to choose.
+    pub(crate) fn go_to_alias(&mut self, name: Option<&str>) {
+        let mut dirs = self.db.aliased_dirs();
+        dirs.retain(|dir| Path::new(&dir.name).is_dir());
+        if let Some(name) = name {
+            let alias = |dir: &Directory| dir.alias.clone().unwrap_or_default();
+            dirs.retain(|dir| fuzzy_matches(&alias(dir), &[name.to_string()]));
+            // Stable: equal lengths keep the best score first
+            dirs.sort_by_key(|dir| alias(dir).chars().count());
+        }
+        let selected = match dirs.len() {
+            0 => {
+                self.ui.show_message("No matching aliases");
+                return;
+            }
+            1 => Some(dirs[0].name.clone()),
+            _ => self.ui.select_dir(&dirs),
+        };
+        if let Some(dir) = selected {
+            self.direct_cd(dir);
+        }
+    }
+
+
     /// `--unalias NAME`
     pub(crate) fn remove_alias(&mut self, name: &str) {
         match self.db.remove_alias(name) {
